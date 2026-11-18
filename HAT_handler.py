@@ -1,5 +1,8 @@
 import time
 import serial
+from datetime import datetime, timezone
+
+KNOTS_TO_MPS = 0.5144
 
 def send_at(hat, command, timeout=5):
     """Send one AT command and return the reply lines, without the echo."""
@@ -49,6 +52,37 @@ def split_gnss_info(info_str):
         "vdop": components[15],
     }
 
+def latlon_conversion(text, direction):
+    if direction not in ("N", "S", "E", "W"):
+        raise ValueError(f"unknown direction {direction!r}")
+    value = float(text)
+    degrees = int(value // 100)
+    minutes = value - degrees * 100
+    result = degrees + minutes / 60
+    if direction in ("S", "W"):
+        result = -result
+    return round(result, 6)
+
+def convert_gnss_info(info):
+    try:
+        time_text = info["utc_time"].split(".")[0]
+        position_time = datetime.strptime(info["date"] + time_text, "%d%m%y%H%M%S")
+        return {
+            "fix": f"{info['fix_mode']}d",
+            "lat": latlon_conversion(info["latitude"], info["lat_direction"]),
+            "lon": latlon_conversion(info["longitude"], info["lon_direction"]),
+            "position_time": position_time.replace(tzinfo=timezone.utc).isoformat(),
+            "altitude_m": float(info["altitude"]),
+            "speed_mps": round(float(info["speed"]) * KNOTS_TO_MPS, 2),
+            "satellites": int(info["gps_sats"]) + int(info["glonass_sats"]) + int(info["beidou_sats"]),
+            "course": float(info["course"]) if info["course"] else None,
+            "hdop": float(info["hdop"]),
+            "pdop": float(info["pdop"]),
+            "vdop": float(info["vdop"]),
+        }
+    except ValueError:
+        return None
+
 def get_gnss_info(hat):
     """Get GNSS information from the HAT."""
     rec_lines = send_at(hat, "AT+CGNSSINFO")
@@ -73,12 +107,13 @@ def main(latest):
             with serial.Serial("/dev/ttyUSB2", 115200, timeout=1) as hat:
                 if setup_hat(hat):
                     while True:
-                        reply = get_gnss_info(hat)  
+                        reply = get_gnss_info(hat)
                         info = split_gnss_info(reply)
-                        if info:                        
-                            latest["position"] = info
-                            old_info = {**info, "fix_mode": "none"} 
-                            print("New position:", info)
+                        position = convert_gnss_info(info) if info else None
+                        if position:
+                            latest["position"] = position
+                            old_info = {**position, "fix": "none"}
+                            print("New position:", position)
                         else:
                             latest["position"] = old_info
                             print("No fix, using last known position:", old_info)
