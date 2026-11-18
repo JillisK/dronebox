@@ -1,6 +1,7 @@
 import time
 import serial
 from datetime import datetime, timezone
+import termios
 
 KNOTS_TO_MPS = 0.5144
 
@@ -124,7 +125,7 @@ def main(latest):
                     latest["position"] = old_info
                     latest["status"]["hat_ok"] = False
 
-        except (serial.SerialException, OSError) as e:
+        except (serial.SerialException, OSError, termios.error) as e:
             print("Problem with the HAT:", e)
             latest["position"] = old_info
             latest["status"]["hat_ok"] = False

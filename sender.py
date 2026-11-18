@@ -5,7 +5,7 @@ import uuid
 import copy
 
 URL = "https://handydashboard.com/api"
-TESTURL= "https://httpbin.org/post" #TODO test with test url for errors catching
+TESTURL= "https://httpbin.org/post"
 
 def make_message(latest):
     msg = dict(latest)          
@@ -18,8 +18,6 @@ def make_message(latest):
 def main(latest):
     next_send = time.monotonic()
     while True:
-        next_send += 10
-        time.sleep(max(0, next_send - time.monotonic()))
         msg = make_message(latest)
 
         try:
@@ -45,6 +43,9 @@ def main(latest):
 
         latest["status"]["last_send_ok"] = msg_send_ok
         print(latest["status"])
+        
+        next_send += 10
+        time.sleep(max(0, next_send - time.monotonic()))
 
 if __name__ == "__main__":
     test_latest = {
