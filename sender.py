@@ -44,7 +44,7 @@ def main(latest):
             msg_send_ok = False
 
         latest["status"]["last_send_ok"] = msg_send_ok
-        print(latest["status"]["last_send_ok"])
+        print(latest["status"])
 
 if __name__ == "__main__":
     test_latest = {

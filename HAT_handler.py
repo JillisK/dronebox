@@ -105,9 +105,10 @@ def main(latest):
     while True:
         try:
             with serial.Serial("/dev/ttyUSB2", 115200, timeout=1) as hat:
-                if setup_hat(hat): #TODO hat ok status message
+                if setup_hat(hat): 
                     while True:
                         reply = get_gnss_info(hat)
+                        latest["status"]["hat_ok"] = reply is not None
                         info = split_gnss_info(reply)
                         position = convert_gnss_info(info) if info else None
                         if position:
@@ -121,10 +122,12 @@ def main(latest):
                 else:
                     print("HAT does not answer")
                     latest["position"] = old_info
+                    latest["status"]["hat_ok"] = False
 
         except (serial.SerialException, OSError) as e:
             print("Problem with the HAT:", e)
             latest["position"] = old_info
+            latest["status"]["hat_ok"] = False
 
         time.sleep(5)
 
