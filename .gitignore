@@ -1,18 +1,4 @@
-# build output
-build/
-.pio/
-*.o
-*.elf
-*.bin
-
-# web
-node_modules/
-
-# secrets
 .env
-secrets.h
 
-# editor/OS junk
 .vscode/
-.DS_Store
 __pycache__/

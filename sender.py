@@ -5,7 +5,7 @@ import uuid
 import copy
 
 URL = "https://handydashboard.com/api"
-TESTURL= "https://httpbin.org/post"
+TESTURL = "http://localhost:3000/api/readings"
 
 def make_message(latest):
     msg = dict(latest)          
