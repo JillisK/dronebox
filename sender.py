@@ -21,8 +21,30 @@ def main(latest):
         next_send += 10
         time.sleep(max(0, next_send - time.monotonic()))
         msg = make_message(latest)
-        r = requests.post(TESTURL, json={"readings": [msg]}, headers={"Authorization": "Bearer test"}, timeout=8)
-        print(r.status_code, r.text)
+
+        try:
+            r = requests.post(TESTURL, json={"readings": [msg]}, headers={"Authorization": "Bearer test"}, timeout=8)
+            print(r.status_code, r.text)
+            msg_send_ok = (r.status_code == 200)
+
+            match r.status_code:
+                case 200:
+                    pass  
+                case 400:
+                    print("Bad request, check your data")
+                case 401:
+                    print("Unauthorized, check your API key")
+                case code if code >= 500:
+                    print(f"Server error {code}, try again later")
+                case _:
+                    print(f"Unexpected reply {r.status_code}")
+
+        except requests.exceptions.RequestException as e:
+            print("Error sending message:", e)
+            msg_send_ok = False
+
+        latest["status"]["last_send_ok"] = msg_send_ok
+        print(latest["status"]["last_send_ok"])
 
 if __name__ == "__main__":
     test_latest = {
