@@ -5,7 +5,7 @@ import uuid
 import copy
 
 URL = "https://handydashboard.com/api"
-TESTURL= "https://httpbin.org/post"
+TESTURL= "https://httpbin.org/post" #TODO test with test url for errors catching
 
 def make_message(latest):
     msg = dict(latest)          
@@ -23,11 +23,11 @@ def main(latest):
         msg = make_message(latest)
 
         try:
-            r = requests.post(TESTURL, json={"readings": [msg]}, headers={"Authorization": "Bearer test"}, timeout=8)
+            r = requests.post(TESTURL, json={"readings": [msg]}, headers={"Authorization": "Bearer test"}, timeout=8) #TODO set up server
             print(r.status_code, r.text)
             msg_send_ok = (r.status_code == 200)
 
-            match r.status_code:
+            match r.status_code: #TODO save failed messages to send later
                 case 200:
                     pass  
                 case 400:

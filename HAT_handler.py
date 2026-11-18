@@ -76,9 +76,9 @@ def convert_gnss_info(info):
             "speed_mps": round(float(info["speed"]) * KNOTS_TO_MPS, 2),
             "satellites": int(info["gps_sats"]) + int(info["glonass_sats"]) + int(info["beidou_sats"]),
             "course": float(info["course"]) if info["course"] else None,
-            "hdop": float(info["hdop"]),
-            "pdop": float(info["pdop"]),
-            "vdop": float(info["vdop"]),
+            "hdop": float(info["hdop"]) if info["hdop"] else None,
+            "pdop": float(info["pdop"]) if info["pdop"] else None,
+            "vdop": float(info["vdop"]) if info["vdop"] else None,
         }
     except ValueError:
         return None
@@ -105,7 +105,7 @@ def main(latest):
     while True:
         try:
             with serial.Serial("/dev/ttyUSB2", 115200, timeout=1) as hat:
-                if setup_hat(hat):
+                if setup_hat(hat): #TODO hat ok status message
                     while True:
                         reply = get_gnss_info(hat)
                         info = split_gnss_info(reply)
