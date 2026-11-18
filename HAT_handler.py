@@ -66,20 +66,36 @@ def setup_hat(hat):
         send_at(hat, "AT+CGPS=1")
     return True
 
-def main():
+def main(latest):
+    old_info = None
     while True:
         try:
             with serial.Serial("/dev/ttyUSB2", 115200, timeout=1) as hat:
                 if setup_hat(hat):
                     while True:
-                        reply = get_gnss_info(hat)
-                        print(split_gnss_info(reply))
-                        time.sleep(5)
+                        reply = get_gnss_info(hat)  
+                        info = split_gnss_info(reply)
+                        if info:                        
+                            latest["position"] = info
+                            old_info = {**info, "fix_mode": "none"} 
+                            print("New position:", info)
+                        else:
+                            latest["position"] = old_info
+                            print("No fix, using last known position:", old_info)
+                        time.sleep(2)
                 else:
                     print("HAT does not answer")
+                    latest["position"] = old_info
+
         except (serial.SerialException, OSError) as e:
             print("Problem with the HAT:", e)
+            latest["position"] = old_info
+
         time.sleep(5)
 
 if __name__ == "__main__":
-    main()
+    test_latest = {
+        "status": {},
+        "info": {"box_id": "TEST01"},
+    }
+    main(test_latest)
