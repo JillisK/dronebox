@@ -101,11 +101,11 @@ def setup_hat(hat):
         send_at(hat, "AT+CGPS=1")
     return True
 
-def main(latest):
+def main(latest,config):
     old_info = None
     while True:
         try:
-            with serial.Serial("/dev/ttyUSB2", 115200, timeout=1) as hat:
+            with serial.Serial(config["serial_port"], 115200, timeout=1) as hat:
                 if setup_hat(hat): 
                     while True:
                         reply = get_gnss_info(hat)
@@ -133,8 +133,14 @@ def main(latest):
         time.sleep(5)
 
 if __name__ == "__main__":
+    import json
+    from pathlib import Path
+
+    with open(Path(__file__).parent / "config.json") as f:
+        test_config = json.load(f)
+
     test_latest = {
         "status": {},
         "info": {"box_id": "TEST01"},
     }
-    main(test_latest)
+    main(test_latest,test_config)
