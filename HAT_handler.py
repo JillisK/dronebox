@@ -73,7 +73,7 @@ def convert_gnss_info(info):
             "lat": latlon_conversion(info["latitude"], info["lat_direction"]),
             "lon": latlon_conversion(info["longitude"], info["lon_direction"]),
             "position_time": position_time.replace(tzinfo=timezone.utc).isoformat(),
-            "altitude_m": float(info["altitude"]),
+            "altitude_m": float(info["altitude"]) if info["fix_mode"] == "3" else None,
             "speed_mps": round(float(info["speed"]) * KNOTS_TO_MPS, 2),
             "satellites": int(info["gps_sats"]) + int(info["glonass_sats"]) + int(info["beidou_sats"]),
             "course": float(info["course"]) if info["course"] else None,
