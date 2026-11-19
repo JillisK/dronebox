@@ -13,7 +13,7 @@ def load_config():
     
 latest = {
     "status": {},
-    "info": {"box_id": "TEST01"}, #TODO get this from somewhere, config file, also API KEY
+    "info": {},
 }
 
 def main():
