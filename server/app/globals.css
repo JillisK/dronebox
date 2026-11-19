@@ -1,26 +1,494 @@
 @import "tailwindcss";
 
+/* Colours come from the logos: Fontys purple is the only accent.
+   Green and red are used for one thing only: is the box's data fresh? */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+  --paper: #eef0f3;
+  --surface: #ffffff;
+  --ink: #241d2a;
+  --ink-muted: #5d5766;
+  --rule: #d5d2dc;
+  --rule-soft: #ebe9ef;
+  --fontys: #663366;
+  --fresh: #1d7a4c;
+  --stale: #b3261e;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-body: var(--font-text), system-ui, sans-serif;
+  --font-numbers: var(--font-data), system-ui, sans-serif;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--fontys);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--fontys);
+  outline-offset: 2px;
+}
+
+/* Logos on a white band */
+
+.masthead {
+  background: var(--surface);
+  border-bottom: 1px solid var(--rule);
+}
+
+.masthead-inner {
+  max-width: 75rem;
+  margin: 0 auto;
+  padding: 0.875rem 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.logo {
+  width: auto;
+}
+
+.logo-fontys {
+  height: 3rem;
+}
+
+/* The Interreg image has a wide transparent margin, so it is set taller. */
+.logo-interreg {
+  height: 3.5rem;
+}
+
+/* Page */
+
+.page {
+  max-width: 75rem;
+  margin: 0 auto;
+  padding: 1rem 1.5rem 4rem;
+}
+
+/* Log out, on its own row at the top right, under the logos */
+.page-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.75rem;
+}
+
+/* Buttons: Log in and Log out look the same */
+.button {
+  padding: 0.625rem 1rem;
+  background: var(--fontys);
+  border: 0;
+  border-radius: 3px;
+  color: #ffffff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: #522952;
+}
+
+.button:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.button-small {
+  padding: 0.5rem 0.875rem;
+  font-size: 0.875rem;
+}
+
+.button-wide {
+  width: 100%;
+}
+
+.intro h1 {
+  color: var(--fontys);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.intro p {
+  margin-top: 0.375rem;
+  max-width: 62ch;
+  color: var(--ink-muted);
+}
+
+.loading {
+  margin-top: 2rem;
+  color: var(--ink-muted);
+}
+
+.notice {
+  margin-top: 2rem;
+  padding: 1.25rem 1.5rem;
+  max-width: 40rem;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-left: 0.375rem solid var(--fontys);
+}
+
+.notice-title {
+  font-weight: 700;
+}
+
+.footnote {
+  margin-top: 1rem;
+  color: var(--ink-muted);
+  font-size: 0.8125rem;
+}
+
+/* Flight strips: one per box */
+
+.board {
+  margin-top: 2rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.strip {
+  display: grid;
+  grid-template-columns:
+    0.625rem
+    minmax(7.5rem, 1fr)
+    minmax(15rem, 2.2fr)
+    minmax(8rem, 1fr)
+    minmax(8rem, 1fr)
+    minmax(9rem, 1.1fr);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.strip-status {
+  background: var(--fresh);
+}
+
+.strip:has(.age[data-stale="true"]) .strip-status {
+  background: var(--stale);
+}
+
+.strip-field {
+  min-width: 0;
+  padding: 0.875rem 1.125rem 1rem;
+  border-left: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.strip-box {
+  border-left: 0;
+}
+
+.field-label {
+  color: var(--ink-muted);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+
+.strip-id,
+.coords,
+.age {
+  font-family: var(--font-numbers);
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+.strip-id {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.coords {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.strip-position[data-live="false"] .coords {
+  color: var(--ink-muted);
+}
+
+.map-link {
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+  align-self: flex-start;
+}
+
+.value {
+  font-family: var(--font-numbers);
+  font-size: 1.125rem;
+  line-height: 1.35;
+}
+
+.sub {
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+}
+
+.age {
+  color: var(--fresh);
+}
+
+.age[data-stale="true"] {
+  color: var(--stale);
+}
+
+/* Message log */
+
+.log {
+  margin-top: 3rem;
+}
+
+.log-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+.log-head h2 {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.log-count {
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+}
+
+.table-wrap {
+  margin-top: 0.75rem;
+  max-height: 70vh;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0.625rem 0.875rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+td {
+  padding: 0.5rem 0.875rem;
+  border-top: 1px solid var(--rule-soft);
+  white-space: nowrap;
+}
+
+th.num,
+td.num {
+  text-align: right;
+}
+
+td.num,
+td.time {
+  font-family: var(--font-numbers);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+tbody tr:first-child td {
+  border-top: 0;
+}
+
+tr[data-fix="none"] td.pos {
+  color: var(--ink-muted);
+}
+
+/* Login page: one strip with the text, the password field and the button stacked */
+
+.login {
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 10vh 1.5rem 4rem;
+}
+
+.login-strip {
+  display: grid;
+  grid-template-columns: 0.625rem 1fr;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.login-edge {
+  background: var(--fontys);
+}
+
+.login-strip[data-failed="true"] .login-edge {
+  background: var(--stale);
+}
+
+.login-body {
+  padding: 1.5rem 1.5rem 1.625rem;
+}
+
+.login-body h1 {
+  color: var(--fontys);
+  font-size: 1.625rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.login-lead {
+  margin-top: 0.375rem;
+  color: var(--ink-muted);
+}
+
+.login-body label {
+  display: block;
+  margin-top: 1.5rem;
+  margin-bottom: 0.375rem;
+  color: var(--ink-muted);
+  font-size: 0.8125rem;
+}
+
+.login-input {
+  display: block;
+  width: 100%;
+  padding: 0.625rem 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  color: var(--ink);
+  font: inherit;
+}
+
+.login-input:focus-visible {
+  border-color: var(--fontys);
+  outline-offset: 1px;
+}
+
+.login-strip[data-failed="true"] .login-input {
+  border-color: var(--stale);
+}
+
+.login-error {
+  margin-top: 0.5rem;
+  color: var(--stale);
+  font-size: 0.875rem;
+}
+
+.login-body .button-wide {
+  margin-top: 1.25rem;
+}
+
+/* Narrow screens: the strip folds into two columns */
+
+@media (max-width: 56rem) {
+  .strip {
+    grid-template-columns: 0.5rem 1fr 1fr;
+    grid-template-rows: auto auto auto;
+  }
+
+  .strip-status {
+    grid-column: 1;
+    grid-row: 1 / 4;
+  }
+
+  .strip-field {
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+  }
+
+  .strip-box {
+    grid-column: 2;
+    grid-row: 1;
+    border-top: 0;
+  }
+
+  .strip-age {
+    grid-column: 3;
+    grid-row: 1;
+    border-top: 0;
+    border-left: 1px solid var(--rule);
+  }
+
+  .strip-position {
+    grid-column: 2 / 4;
+    grid-row: 2;
+  }
+
+  .strip-gps {
+    grid-column: 2;
+    grid-row: 3;
+  }
+
+  .strip-motion {
+    grid-column: 3;
+    grid-row: 3;
+    border-left: 1px solid var(--rule);
+  }
+}
+
+@media (max-width: 30rem) {
+  .masthead-inner,
+  .page {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  .logo-fontys {
+    height: 2.5rem;
+  }
+
+  .logo-interreg {
+    height: 2.875rem;
+  }
+
+  .intro h1 {
+    font-size: 1.625rem;
+  }
+
+  .login {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  .login-body {
+    padding: 1.25rem 1.125rem 1.375rem;
+  }
+
+  .strip-id,
+  .coords,
+  .age {
+    font-size: 1.25rem;
+  }
 }

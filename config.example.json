@@ -3,5 +3,5 @@
   "server_url": "https://<your-address>/api/readings",
   "api_key": "<your real key>",
   "phone_number": "<your phone number, starting with 00 instead of +>",
-  "serial_port": "/dev/ttyUSB0"
+  "serial_port": "/dev/ttyUSB2"
 }

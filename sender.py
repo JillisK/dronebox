@@ -4,6 +4,24 @@ from datetime import datetime, timezone
 import uuid
 import copy
 
+test_latest = {
+    "status": {},
+    "info": {"box_id": "test-1"},
+    "position": {
+        "fix": "3d",
+        "lat": 51.43539,
+        "lon": 5.47757,
+        "position_time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "altitude_m": 25.0,
+        "speed_mps": 0.0,
+        "satellites": 12,
+        "course": None,
+        "hdop": 0.8,
+        "pdop": 1.2,
+        "vdop": 0.9,
+    },
+}
+
 def make_message(latest):
     msg = dict(latest)          
     del msg["status"]
@@ -15,7 +33,7 @@ def make_message(latest):
 def main(latest,config):
     next_send = time.monotonic()
     while True:
-        msg = make_message(latest)
+        msg = make_message(test_latest)
 
         try:
             r = requests.post(config["server_url"], json={"readings": [msg]}, headers={"Authorization": f"Bearer {config['api_key']}"}, timeout=8)

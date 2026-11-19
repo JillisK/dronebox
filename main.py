@@ -21,7 +21,7 @@ def main():
     latest["info"]["box_id"] = config["box_id"]
     
     print("Starting HAT handler and sender threads...")
-    threading.Thread(target=HAT_handler.main, args=(latest,), daemon=True).start()
+    threading.Thread(target=HAT_handler.main, args=(latest,config), daemon=True).start()
     threading.Thread(target=sender.main, args=(latest,config), daemon=True).start()
     while True:
         #TODO watchdog

@@ -1,69 +1,327 @@
-import Image from "next/image";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { ensureTable } from "@/lib/db";
+import { AutoRefresh } from "./components/AutoRefresh";
+import { LastUpdate } from "./components/LastUpdate";
+import { Masthead } from "./components/Masthead";
+import { logOut } from "./login/actions";
+
+const LOG_LIMIT = 100;
+const TIME_ZONE = "Europe/Amsterdam";
+
+type Position = {
+  fix?: string;
+  lat?: number;
+  lon?: number;
+  position_time?: string;
+  altitude_m?: number;
+  speed_mps?: number;
+  course?: number | null;
+  satellites?: number;
+  hdop?: number | null;
+  pdop?: number | null;
+  vdop?: number | null;
+};
+
+type Message = {
+  info?: { box_id?: string; time?: string; msg_id?: string };
+  position?: Position | null;
+  [key: string]: unknown;
+};
+
+type Row = {
+  id: string;
+  box_id: string;
+  box_time: string | Date | null;
+  received_at: string | Date;
+  data: Message;
+};
+
+// Position columns in the message log. Anything else in a message
+// (sensors, later) gets its own column automatically.
+const POSITION_COLUMNS: { key: keyof Position; label: string; digits: number }[] = [
+  { key: "lat", label: "Latitude", digits: 5 },
+  { key: "lon", label: "Longitude", digits: 5 },
+  { key: "altitude_m", label: "Altitude (m)", digits: 1 },
+  { key: "speed_mps", label: "Speed (m/s)", digits: 2 },
+  { key: "course", label: "Course (°)", digits: 0 },
+  { key: "satellites", label: "Satellites", digits: 0 },
+  { key: "hdop", label: "HDOP", digits: 1 },
+  { key: "pdop", label: "PDOP", digits: 1 },
+  { key: "vdop", label: "VDOP", digits: 1 },
+];
+
+const clockFormat = new Intl.DateTimeFormat("en-GB", {
+  timeZone: TIME_ZONE,
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+});
+const dayFormat = new Intl.DateTimeFormat("en-GB", {
+  timeZone: TIME_ZONE,
+  day: "numeric",
+  month: "short",
+});
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <>
+      <Masthead />
+
+      <main className="page">
+        <form action={logOut} className="page-actions">
+          <button type="submit" className="button button-small">
+            Log out
+          </button>
+        </form>
+
+        <div className="intro">
+          <h1>Drone sample box</h1>
+          <p>Where the box is right now, and every message it has sent. The box reports every 10 seconds.</p>
+        </div>
+
+        <Suspense fallback={<p className="loading">Loading the latest messages…</p>}>
+          <Dashboard />
+        </Suspense>
+
+        <p className="footnote">
+          Times are Dutch time. This page refreshes every 5 seconds while it is open.
+        </p>
+      </main>
+
+      <AutoRefresh seconds={5} />
+    </>
+  );
+}
+
+async function loadReadings() {
+  const sql = await ensureTable();
+  const [log, latest, count] = await Promise.all([
+    sql`
+      SELECT id, box_id, box_time, received_at, data FROM readings
+      ORDER BY box_time DESC NULLS LAST, received_at DESC
+      LIMIT ${LOG_LIMIT}`,
+    sql`
+      SELECT DISTINCT ON (box_id) id, box_id, box_time, received_at, data FROM readings
+      ORDER BY box_id, received_at DESC`,
+    sql`SELECT count(*)::int AS total FROM readings`,
+  ]);
+  const boxes = (latest as Row[]).sort(
+    (a, b) => new Date(b.received_at).getTime() - new Date(a.received_at).getTime(),
+  );
+  return { log: log as Row[], boxes, total: Number(count[0]?.total ?? 0) };
+}
+
+async function Dashboard() {
+  await connection(); // always read fresh data, never a cached copy
+
+  const data = await loadReadings().catch((error: unknown) => {
+    console.error("Could not read the readings:", error);
+    return null;
+  });
+
+  if (!data) {
+    return (
+      <div className="notice" role="alert">
+        <p className="notice-title">The database can’t be reached.</p>
+        <p>Check that DATABASE_URL is set for this project, then reload the page.</p>
+      </div>
+    );
+  }
+
+  if (data.log.length === 0) {
+    return (
+      <div className="notice">
+        <p className="notice-title">No messages yet.</p>
+        <p>Start the box. Its first message appears here within about 15 seconds.</p>
+      </div>
+    );
+  }
+
+  const today = dayFormat.format(new Date());
+  const extraKeys = collectExtraKeys(data.log);
+
+  return (
+    <>
+      <section className="board" aria-label="Boxes">
+        {data.boxes.map((row) => (
+          <BoxStrip key={row.box_id} row={row} today={today} />
+        ))}
+      </section>
+
+      <section className="log" aria-labelledby="log-title">
+        <div className="log-head">
+          <h2 id="log-title">Message log</h2>
+          <p className="log-count">
+            {data.total > data.log.length
+              ? `Newest ${data.log.length} of ${data.total.toLocaleString("en-GB")} messages`
+              : `${data.total} ${data.total === 1 ? "message" : "messages"}`}
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        <div className="table-wrap" tabIndex={0} aria-label="Message log, scrollable">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Time</th>
+                <th scope="col">Box</th>
+                <th scope="col">Fix</th>
+                {POSITION_COLUMNS.map((column) => (
+                  <th key={column.key} scope="col" className="num">
+                    {column.label}
+                  </th>
+                ))}
+                {extraKeys.map((key) => (
+                  <th key={key} scope="col">
+                    {key}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {data.log.map((row) => {
+                const position = row.data.position ?? null;
+                const extras = flattenExtras(row.data);
+                return (
+                  <tr key={row.id} data-fix={position?.fix ?? "none"}>
+                    <td className="time">{formatTime(row.box_time ?? row.received_at, today)}</td>
+                    <td>{row.box_id}</td>
+                    <td>{fixLabel(position?.fix, true)}</td>
+                    {POSITION_COLUMNS.map((column) => (
+                      <td key={column.key} className="num pos">
+                        {formatNumber(position?.[column.key], column.digits)}
+                      </td>
+                    ))}
+                    {extraKeys.map((key) => (
+                      <td key={key}>{formatValue(extras[key])}</td>
+                    ))}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
-      </main>
-    </div>
+      </section>
+    </>
   );
+}
+
+// One "flight strip" per box: who it is, where it is, and how fresh that is.
+function BoxStrip({ row, today }: { row: Row; today: string }) {
+  const position = row.data.position ?? null;
+  const hasPosition = typeof position?.lat === "number" && typeof position?.lon === "number";
+  const isLive = position?.fix === "2d" || position?.fix === "3d";
+  const receivedAt = new Date(row.received_at).toISOString();
+
+  return (
+    <article className="strip" aria-label={`Box ${row.box_id}`}>
+      <div className="strip-status" aria-hidden="true" />
+
+      <div className="strip-field strip-box">
+        <span className="field-label">Box</span>
+        <span className="strip-id">{row.box_id}</span>
+      </div>
+
+      <div className="strip-field strip-position" data-live={isLive}>
+        {hasPosition && position ? (
+          <>
+            <span className="field-label">
+              {isLive
+                ? "Position"
+                : `Last known position, measured ${formatTime(position.position_time, today)}`}
+            </span>
+            <span className="coords">
+              <span>{position.lat!.toFixed(6)}</span>
+              <span>{position.lon!.toFixed(6)}</span>
+            </span>
+            <a
+              className="map-link"
+              href={`https://www.openstreetmap.org/?mlat=${position.lat}&mlon=${position.lon}#map=17/${position.lat}/${position.lon}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Open in map
+            </a>
+          </>
+        ) : (
+          <>
+            <span className="field-label">Position</span>
+            <span className="value">No position yet</span>
+            <span className="sub">The box is waiting for its first GPS fix.</span>
+          </>
+        )}
+      </div>
+
+      <div className="strip-field strip-gps">
+        <span className="field-label">GPS</span>
+        <span className="value">{fixLabel(position?.fix, false)}</span>
+        {typeof position?.satellites === "number" && (
+          <span className="sub">{position.satellites} satellites</span>
+        )}
+      </div>
+
+      <div className="strip-field strip-motion">
+        <span className="field-label">Height and speed</span>
+        <span className="value">{formatNumber(position?.altitude_m, 1)} m</span>
+        <span className="sub">{formatNumber(position?.speed_mps, 1)} m/s</span>
+      </div>
+
+      <div className="strip-field strip-age">
+        <span className="field-label">Last message</span>
+        <LastUpdate receivedAt={receivedAt} />
+        <span className="sub">at {formatTime(receivedAt, today)}</span>
+      </div>
+    </article>
+  );
+}
+
+function fixLabel(fix: string | undefined, short: boolean): string {
+  if (fix === "3d") return short ? "3D" : "3D fix";
+  if (fix === "2d") return short ? "2D" : "2D fix";
+  return "No fix";
+}
+
+function formatTime(value: string | Date | null | undefined, today: string): string {
+  if (!value) return "–";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "–";
+  const day = dayFormat.format(date);
+  const clock = clockFormat.format(date);
+  return day === today ? clock : `${day}, ${clock}`;
+}
+
+function formatNumber(value: unknown, digits: number): string {
+  return typeof value === "number" ? value.toFixed(digits) : "–";
+}
+
+function formatValue(value: unknown): string {
+  if (value === null || value === undefined) return "–";
+  if (typeof value === "boolean") return value ? "yes" : "no";
+  if (typeof value === "number" || typeof value === "string") return String(value);
+  return JSON.stringify(value);
+}
+
+// Everything in a message besides info and position, one level deep:
+// {"temperature": 4.2} → "temperature", {"sensors": {"humidity": 60}} → "sensors.humidity".
+function flattenExtras(message: Message): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(message)) {
+    if (key === "info" || key === "position") continue;
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      for (const [subKey, subValue] of Object.entries(value)) {
+        out[`${key}.${subKey}`] = subValue;
+      }
+    } else {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
+function collectExtraKeys(rows: Row[]): string[] {
+  const keys = new Set<string>();
+  for (const row of rows) {
+    for (const key of Object.keys(flattenExtras(row.data))) keys.add(key);
+  }
+  return [...keys];
 }
