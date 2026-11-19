@@ -10,6 +10,7 @@ import { logOut } from "./login/actions";
 const LOG_LIMIT = 100;
 const TIME_ZONE = "Europe/Amsterdam";
 const CAN_HIDE_AFTER_SECONDS = 30; // a box that is still sending can't be hidden
+const AUTO_HIDE_AFTER_HOURS = 2; // a box silent this long leaves the strips by itself
 
 type Position = {
   fix?: string;
@@ -109,28 +110,38 @@ async function loadReadings() {
       SELECT DISTINCT ON (box_id) id, box_id, box_time, received_at, data FROM readings
       ORDER BY box_id, received_at DESC`,
     sql`SELECT count(*)::int AS total FROM readings`,
-    sql`SELECT box_id, hidden_at FROM hidden_boxes`,
+    sql`SELECT box_id, hidden_at, state FROM hidden_boxes`,
   ]);
   const boxes = (latest as Row[]).sort(
     (a, b) => new Date(b.received_at).getTime() - new Date(a.received_at).getTime(),
   );
 
-  // A hidden box stays hidden only until it sends a message that arrived after it was hidden.
-  const hiddenAt = new Map(
-    (hidden as { box_id: string; hidden_at: string | Date }[]).map((h) => [
+  // What someone chose for each box with Hide or Show, and when.
+  const choices = new Map(
+    (hidden as { box_id: string; hidden_at: string | Date; state: string }[]).map((h) => [
       h.box_id,
-      new Date(h.hidden_at).getTime(),
+      { state: h.state, at: new Date(h.hidden_at).getTime() },
     ]),
   );
-  const isHidden = (row: Row) =>
-    hiddenAt.has(row.box_id) && new Date(row.received_at).getTime() <= hiddenAt.get(row.box_id)!;
+
+  const checkedAt = Date.now();
+  const isHidden = (row: Row) => {
+    const choice = choices.get(row.box_id);
+    const lastMessage = new Date(row.received_at).getTime();
+    // Shown by hand: stays on the board until someone hides it again.
+    if (choice?.state === "shown") return false;
+    // Hidden by hand: stays hidden until the box sends a new message.
+    if (choice?.state === "hidden" && lastMessage <= choice.at) return true;
+    // Otherwise: hidden by itself after 2 hours of silence, back as soon as it sends.
+    return checkedAt - lastMessage > AUTO_HIDE_AFTER_HOURS * 60 * 60 * 1000;
+  };
 
   return {
     log: log as Row[],
     shownBoxes: boxes.filter((row) => !isHidden(row)),
     hiddenBoxes: boxes.filter(isHidden),
     total: Number(count[0]?.total ?? 0),
-    checkedAt: Date.now(),
+    checkedAt,
   };
 }
 
@@ -194,7 +205,6 @@ async function Dashboard() {
           ))}
         </div>
       )}
-
       <section className="log" aria-labelledby="log-title">
         <div className="log-head">
           <h2 id="log-title">Message log</h2>
@@ -289,7 +299,7 @@ function BoxStrip({ row, today, canHide }: { row: Row; today: string; canHide: b
             </span>
             <a
               className="map-link"
-              href={`https://www.google.com/maps/search/?api=1&query=${position.lat},${position.lon}`}
+              href={mapLink(position.lat!, position.lon!)}
               target="_blank"
               rel="noopener noreferrer"
             >
@@ -326,6 +336,10 @@ function BoxStrip({ row, today, canHide }: { row: Row; today: string; canHide: b
       </div>
     </article>
   );
+}
+
+function mapLink(lat: number, lon: number): string {
+  return `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
 }
 
 function fixLabel(fix: string | undefined, short: boolean): string {

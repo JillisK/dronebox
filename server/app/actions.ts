@@ -7,19 +7,20 @@ import { SESSION_COOKIE, isValidSession } from "@/lib/session";
 
 // Hides a box's strip from the dashboard until it sends a new message.
 export async function hideBox(boxId: string): Promise<void> {
+  await saveChoice(boxId, "hidden");
+}
+
+// Shows a box's strip, even when it is silent, until someone hides it again.
+export async function showBox(boxId: string): Promise<void> {
+  await saveChoice(boxId, "shown");
+}
+
+async function saveChoice(boxId: unknown, state: "hidden" | "shown"): Promise<void> {
   const id = await checkRequest(boxId);
   const sql = await ensureTable();
   await sql`
-    INSERT INTO hidden_boxes (box_id, hidden_at) VALUES (${id}, now())
-    ON CONFLICT (box_id) DO UPDATE SET hidden_at = now()`;
-  revalidatePath("/");
-}
-
-// Shows a hidden box again.
-export async function showBox(boxId: string): Promise<void> {
-  const id = await checkRequest(boxId);
-  const sql = await ensureTable();
-  await sql`DELETE FROM hidden_boxes WHERE box_id = ${id}`;
+    INSERT INTO hidden_boxes (box_id, hidden_at, state) VALUES (${id}, now(), ${state})
+    ON CONFLICT (box_id) DO UPDATE SET hidden_at = now(), state = ${state}`;
   revalidatePath("/");
 }
 
