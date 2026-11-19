@@ -4,9 +4,6 @@ from datetime import datetime, timezone
 import uuid
 import copy
 
-URL = "https://handydashboard.com/api"
-TESTURL = "http://localhost:3000/api/readings"
-
 def make_message(latest):
     msg = dict(latest)          
     del msg["status"]
@@ -15,17 +12,17 @@ def make_message(latest):
     msg["info"]["msg_id"] = str(uuid.uuid4())
     return msg
 
-def main(latest):
+def main(latest,config):
     next_send = time.monotonic()
     while True:
         msg = make_message(latest)
 
         try:
-            r = requests.post(TESTURL, json={"readings": [msg]}, headers={"Authorization": "Bearer test"}, timeout=8) #TODO set up server
+            r = requests.post(config["server_url"], json={"readings": [msg]}, headers={"Authorization": f"Bearer {config['api_key']}"}, timeout=8)
             print(r.status_code, r.text)
             msg_send_ok = (r.status_code == 200)
 
-            match r.status_code: #TODO save failed messages to send later
+            match r.status_code:
                 case 200:
                     pass  
                 case 400:
@@ -48,8 +45,14 @@ def main(latest):
         time.sleep(max(0, next_send - time.monotonic()))
 
 if __name__ == "__main__":
+    import json
+    from pathlib import Path
+
+    with open(Path(__file__).parent / "config.json") as f:
+        test_config = json.load(f)
+
     test_latest = {
         "status": {},
-        "info": {"box_id": "TEST01"},
+        "info": {"box_id": test_config["box_id"]},
     }
-    main(test_latest)
+    main(test_latest, test_config)

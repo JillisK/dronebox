@@ -1,4 +1,4 @@
 .env
-
+config.json
 .vscode/
 __pycache__/
