@@ -166,11 +166,13 @@ a:hover {
   display: grid;
   grid-template-columns:
     0.625rem
-    minmax(7.5rem, 1fr)
+    minmax(7rem, 1fr)
     minmax(15rem, 2.2fr)
-    minmax(8rem, 1fr)
-    minmax(8rem, 1fr)
-    minmax(9rem, 1.1fr);
+    minmax(7rem, 1fr)
+    minmax(7rem, 1fr)
+    minmax(7rem, 1fr)
+    minmax(8.5rem, 1.1fr);
+  grid-template-rows: auto auto;
   background: var(--surface);
   border: 1px solid var(--rule);
   border-radius: 3px;
@@ -178,6 +180,8 @@ a:hover {
 }
 
 .strip-status {
+  grid-column: 1;
+  grid-row: 1 / 3;
   background: var(--fresh);
 }
 
@@ -251,6 +255,80 @@ a:hover {
 
 .age[data-stale="true"] {
   color: var(--stale);
+}
+
+.value[data-alert="true"] {
+  color: var(--stale);
+  font-weight: 700;
+}
+
+/* "Show all data": folds out under the strip */
+
+.strip-more {
+  grid-column: 2 / -1;
+  grid-row: 2;
+  border-top: 1px solid var(--rule);
+}
+
+.strip-more summary {
+  padding: 0.5rem 1.125rem;
+  color: var(--fontys);
+  font-size: 0.875rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.strip-more summary::-webkit-details-marker {
+  display: none;
+}
+
+.strip-more summary::before {
+  content: "▸";
+  display: inline-block;
+  width: 1em;
+}
+
+.strip-more[open] summary::before {
+  content: "▾";
+}
+
+.strip-more summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.strip-more .when-open,
+.strip-more[open] .when-closed {
+  display: none;
+}
+
+.strip-more[open] .when-open {
+  display: inline;
+}
+
+.more-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0.875rem 1.5rem;
+  padding: 0.25rem 1.125rem 1.125rem;
+}
+
+.more-item dt {
+  color: var(--ink-muted);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.more-item dd {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-numbers);
+  overflow-wrap: anywhere;
+}
+
+.more-item .sub {
+  font-family: var(--font-body);
+  font-size: 0.8125rem;
 }
 
 /* Hiding boxes: a quiet button in the strip, and one line with the hidden boxes */
@@ -458,12 +536,12 @@ tr[data-fix="none"] td.pos {
 @media (max-width: 56rem) {
   .strip {
     grid-template-columns: 0.5rem 1fr 1fr;
-    grid-template-rows: auto auto auto;
+    grid-template-rows: repeat(5, auto);
   }
 
   .strip-status {
     grid-column: 1;
-    grid-row: 1 / 4;
+    grid-row: 1 / 6;
   }
 
   .strip-field {
@@ -489,15 +567,25 @@ tr[data-fix="none"] td.pos {
     grid-row: 2;
   }
 
-  .strip-gps {
+  .strip-environment {
     grid-column: 2;
     grid-row: 3;
   }
 
-  .strip-motion {
+  .strip-battery {
     grid-column: 3;
     grid-row: 3;
     border-left: 1px solid var(--rule);
+  }
+
+  .strip-shock {
+    grid-column: 2 / 4;
+    grid-row: 4;
+  }
+
+  .strip-more {
+    grid-column: 2 / 4;
+    grid-row: 5;
   }
 }
 
@@ -533,5 +621,9 @@ tr[data-fix="none"] td.pos {
   .coords,
   .age {
     font-size: 1.25rem;
+  }
+
+  .more-grid {
+    grid-template-columns: 1fr 1fr;
   }
 }

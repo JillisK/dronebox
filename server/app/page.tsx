@@ -12,6 +12,21 @@ const TIME_ZONE = "Europe/Amsterdam";
 const CAN_HIDE_AFTER_SECONDS = 30; // a box that is still sending can't be hidden
 const AUTO_HIDE_AFTER_HOURS = 2; // a box silent this long leaves the strips by itself
 
+// Sensor field names the box sends. Placeholders until the sensors are chosen:
+// change them here. The page finds them at the top level of a message, or one
+// level down, for example inside "sensors": {...}.
+const SENSOR_FIELDS = {
+  temperature: "temperature_c",
+  humidity: "humidity_percent",
+  battery: "battery_percent",
+  shock: "shock_detected",
+};
+
+// GPS accuracy is estimated from HDOP: about 4.5 m per HDOP point, from the HAT
+// test on 9 Nov (HDOP 0.9 with about 4 m error). If the box ever sends its own
+// estimate as position.horizontal_error_m, that is used instead.
+const METRES_PER_HDOP = 4.5;
+
 type Position = {
   fix?: string;
   lat?: number;
@@ -24,6 +39,7 @@ type Position = {
   hdop?: number | null;
   pdop?: number | null;
   vdop?: number | null;
+  horizontal_error_m?: number | null;
 };
 
 type Message = {
@@ -262,12 +278,22 @@ async function Dashboard() {
   );
 }
 
-// One "flight strip" per box: who it is, where it is, and how fresh that is.
+// One "flight strip" per box: where it is, how the sample is doing, and how fresh
+// that is. "Show all data" folds out everything else the box sent.
 function BoxStrip({ row, today, canHide }: { row: Row; today: string; canHide: boolean }) {
   const position = row.data.position ?? null;
   const hasPosition = typeof position?.lat === "number" && typeof position?.lon === "number";
   const isLive = position?.fix === "2d" || position?.fix === "3d";
   const receivedAt = new Date(row.received_at).toISOString();
+
+  const temperature = findField(row.data, SENSOR_FIELDS.temperature);
+  const humidity = findField(row.data, SENSOR_FIELDS.humidity);
+  const battery = findField(row.data, SENSOR_FIELDS.battery);
+  const shock = findField(row.data, SENSOR_FIELDS.shock);
+  const accuracy = gpsAccuracy(position);
+  const otherFields = Object.entries(flattenExtras(row.data)).filter(
+    ([key]) => !Object.values(SENSOR_FIELDS).some((name) => key === name || key.endsWith(`.${name}`)),
+  );
 
   return (
     <article className="strip" aria-label={`Box ${row.box_id}`}>
@@ -315,18 +341,24 @@ function BoxStrip({ row, today, canHide }: { row: Row; today: string; canHide: b
         )}
       </div>
 
-      <div className="strip-field strip-gps">
-        <span className="field-label">GPS</span>
-        <span className="value">{fixLabel(position?.fix, false)}</span>
-        {typeof position?.satellites === "number" && (
-          <span className="sub">{position.satellites} satellites</span>
+      <div className="strip-field strip-environment">
+        <span className="field-label">Environment</span>
+        <span className="value">{withUnit(temperature, 1, " °C")}</span>
+        {typeof humidity === "number" && (
+          <span className="sub">{Math.round(humidity)} % humidity</span>
         )}
       </div>
 
-      <div className="strip-field strip-motion">
-        <span className="field-label">Height and speed</span>
-        <span className="value">{formatNumber(position?.altitude_m, 1)} m</span>
-        <span className="sub">{formatNumber(position?.speed_mps, 1)} m/s</span>
+      <div className="strip-field strip-battery">
+        <span className="field-label">Battery</span>
+        <span className="value">{withUnit(battery, 0, " %")}</span>
+      </div>
+
+      <div className="strip-field strip-shock">
+        <span className="field-label">Shock</span>
+        <span className="value" data-alert={shock === true}>
+          {shock === true ? "Shock detected" : shock === false ? "None" : "–"}
+        </span>
       </div>
 
       <div className="strip-field strip-age">
@@ -334,8 +366,70 @@ function BoxStrip({ row, today, canHide }: { row: Row; today: string; canHide: b
         <LastUpdate receivedAt={receivedAt} />
         <span className="sub">at {formatTime(receivedAt, today)}</span>
       </div>
+
+      {/* The browser folds this open and shut by itself, and keeps it open while the page refreshes. */}
+      <details className="strip-more">
+        <summary>
+          <span className="when-closed">Show all data</span>
+          <span className="when-open">Hide all data</span>
+        </summary>
+        <dl className="more-grid">
+          <MoreItem label="GPS fix" value={fixLabel(position?.fix, false)} />
+          <MoreItem label="Satellites" value={formatNumber(position?.satellites, 0)} />
+          <MoreItem label="Position measured" value={formatTime(position?.position_time, today)} />
+          <MoreItem label="Altitude" value={withUnit(position?.altitude_m, 1, " m")} />
+          <MoreItem label="Speed" value={withUnit(position?.speed_mps, 1, " m/s")} />
+          <MoreItem label="Course" value={withUnit(position?.course, 0, "°")} />
+          <MoreItem label="GPS accuracy" value={accuracy.text} note={accuracy.note} />
+          {otherFields.map(([key, value]) => (
+            <MoreItem key={key} label={key} value={formatValue(value)} />
+          ))}
+        </dl>
+      </details>
     </article>
   );
+}
+
+function MoreItem({ label, value, note }: { label: string; value: string; note?: string }) {
+  return (
+    <div className="more-item">
+      <dt>{label}</dt>
+      <dd>
+        {value}
+        {note && <span className="sub">{note}</span>}
+      </dd>
+    </div>
+  );
+}
+
+// Finds a field by name at the top level of a message or one level down.
+function findField(message: Message, name: string): unknown {
+  const fields = flattenExtras(message);
+  if (name in fields) return fields[name];
+  const nested = Object.keys(fields).find((key) => key.endsWith(`.${name}`));
+  return nested === undefined ? undefined : fields[nested];
+}
+
+// "< 5 m": the GPS's own estimate if the box sends one, otherwise estimated from HDOP.
+function gpsAccuracy(position: Position | null): { text: string; note?: string } {
+  const measured = position?.horizontal_error_m;
+  if (typeof measured === "number") {
+    return { text: accuracyBand(measured), note: `GPS estimate: ${measured.toFixed(1)} m` };
+  }
+  const hdop = position?.hdop;
+  if (typeof hdop !== "number") return { text: "–" };
+  return { text: accuracyBand(hdop * METRES_PER_HDOP), note: `estimated from HDOP ${hdop.toFixed(1)}` };
+}
+
+function accuracyBand(metres: number): string {
+  for (const limit of [3, 5, 10, 20]) {
+    if (metres <= limit) return `< ${limit} m`;
+  }
+  return "> 20 m";
+}
+
+function withUnit(value: unknown, digits: number, unit: string): string {
+  return typeof value === "number" ? `${value.toFixed(digits)}${unit}` : "–";
 }
 
 function mapLink(lat: number, lon: number): string {
