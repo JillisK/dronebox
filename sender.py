@@ -33,7 +33,7 @@ def make_message(latest):
 def main(latest,config):
     next_send = time.monotonic()
     while True:
-        msg = make_message(test_latest)
+        msg = make_message(latest)
 
         try:
             r = requests.post(config["server_url"], json={"readings": [msg]}, headers={"Authorization": f"Bearer {config['api_key']}"}, timeout=8)

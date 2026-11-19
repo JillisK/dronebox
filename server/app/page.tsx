@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ensureTable } from "@/lib/db";
+import { hideBox, showBox } from "./actions";
 import { AutoRefresh } from "./components/AutoRefresh";
 import { LastUpdate } from "./components/LastUpdate";
 import { Masthead } from "./components/Masthead";
@@ -8,6 +9,7 @@ import { logOut } from "./login/actions";
 
 const LOG_LIMIT = 100;
 const TIME_ZONE = "Europe/Amsterdam";
+const CAN_HIDE_AFTER_SECONDS = 30; // a box that is still sending can't be hidden
 
 type Position = {
   fix?: string;
@@ -86,6 +88,8 @@ export default function Home() {
 
         <p className="footnote">
           Times are Dutch time. This page refreshes every 5 seconds while it is open.
+          <br />
+          This web page was built with Claude.
         </p>
       </main>
 
@@ -96,7 +100,7 @@ export default function Home() {
 
 async function loadReadings() {
   const sql = await ensureTable();
-  const [log, latest, count] = await Promise.all([
+  const [log, latest, count, hidden] = await Promise.all([
     sql`
       SELECT id, box_id, box_time, received_at, data FROM readings
       ORDER BY box_time DESC NULLS LAST, received_at DESC
@@ -105,11 +109,29 @@ async function loadReadings() {
       SELECT DISTINCT ON (box_id) id, box_id, box_time, received_at, data FROM readings
       ORDER BY box_id, received_at DESC`,
     sql`SELECT count(*)::int AS total FROM readings`,
+    sql`SELECT box_id, hidden_at FROM hidden_boxes`,
   ]);
   const boxes = (latest as Row[]).sort(
     (a, b) => new Date(b.received_at).getTime() - new Date(a.received_at).getTime(),
   );
-  return { log: log as Row[], boxes, total: Number(count[0]?.total ?? 0) };
+
+  // A hidden box stays hidden only until it sends a message that arrived after it was hidden.
+  const hiddenAt = new Map(
+    (hidden as { box_id: string; hidden_at: string | Date }[]).map((h) => [
+      h.box_id,
+      new Date(h.hidden_at).getTime(),
+    ]),
+  );
+  const isHidden = (row: Row) =>
+    hiddenAt.has(row.box_id) && new Date(row.received_at).getTime() <= hiddenAt.get(row.box_id)!;
+
+  return {
+    log: log as Row[],
+    shownBoxes: boxes.filter((row) => !isHidden(row)),
+    hiddenBoxes: boxes.filter(isHidden),
+    total: Number(count[0]?.total ?? 0),
+    checkedAt: Date.now(),
+  };
 }
 
 async function Dashboard() {
@@ -143,11 +165,35 @@ async function Dashboard() {
 
   return (
     <>
-      <section className="board" aria-label="Boxes">
-        {data.boxes.map((row) => (
-          <BoxStrip key={row.box_id} row={row} today={today} />
-        ))}
-      </section>
+      {data.shownBoxes.length > 0 && (
+        <section className="board" aria-label="Boxes">
+          {data.shownBoxes.map((row) => (
+            <BoxStrip
+              key={row.box_id}
+              row={row}
+              today={today}
+              canHide={
+                data.checkedAt - new Date(row.received_at).getTime() >
+                CAN_HIDE_AFTER_SECONDS * 1000
+              }
+            />
+          ))}
+        </section>
+      )}
+
+      {data.hiddenBoxes.length > 0 && (
+        <div className="hidden-boxes">
+          <span>Hidden:</span>
+          {data.hiddenBoxes.map((row) => (
+            <form key={row.box_id} action={showBox.bind(null, row.box_id)} className="hidden-box">
+              <span className="hidden-box-id">{row.box_id}</span>
+              <button type="submit" className="text-button">
+                Show
+              </button>
+            </form>
+          ))}
+        </div>
+      )}
 
       <section className="log" aria-labelledby="log-title">
         <div className="log-head">
@@ -207,7 +253,7 @@ async function Dashboard() {
 }
 
 // One "flight strip" per box: who it is, where it is, and how fresh that is.
-function BoxStrip({ row, today }: { row: Row; today: string }) {
+function BoxStrip({ row, today, canHide }: { row: Row; today: string; canHide: boolean }) {
   const position = row.data.position ?? null;
   const hasPosition = typeof position?.lat === "number" && typeof position?.lon === "number";
   const isLive = position?.fix === "2d" || position?.fix === "3d";
@@ -220,6 +266,13 @@ function BoxStrip({ row, today }: { row: Row; today: string }) {
       <div className="strip-field strip-box">
         <span className="field-label">Box</span>
         <span className="strip-id">{row.box_id}</span>
+        {canHide && (
+          <form action={hideBox.bind(null, row.box_id)} className="hide-form">
+            <button type="submit" className="text-button">
+              Hide
+            </button>
+          </form>
+        )}
       </div>
 
       <div className="strip-field strip-position" data-live={isLive}>
@@ -236,11 +289,11 @@ function BoxStrip({ row, today }: { row: Row; today: string }) {
             </span>
             <a
               className="map-link"
-              href={`https://www.openstreetmap.org/?mlat=${position.lat}&mlon=${position.lon}#map=17/${position.lat}/${position.lon}`}
+              href={`https://www.google.com/maps/search/?api=1&query=${position.lat},${position.lon}`}
               target="_blank"
               rel="noopener noreferrer"
             >
-              Open in map
+              Open in Google Maps
             </a>
           </>
         ) : (

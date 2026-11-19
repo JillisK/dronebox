@@ -33,5 +33,13 @@ async function setUp(): Promise<Sql> {
     )`;
   await sql`CREATE INDEX IF NOT EXISTS readings_box_time_idx ON readings (box_time DESC)`;
 
+  // Boxes someone hid from the dashboard. A box shows again as soon as it
+  // sends a message that arrived after hidden_at.
+  await sql`
+    CREATE TABLE IF NOT EXISTS hidden_boxes (
+      box_id    text PRIMARY KEY,
+      hidden_at timestamptz NOT NULL DEFAULT now()
+    )`;
+
   return sql;
 }

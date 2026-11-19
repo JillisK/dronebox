@@ -253,6 +253,49 @@ a:hover {
   color: var(--stale);
 }
 
+/* Hiding boxes: a quiet button in the strip, and one line with the hidden boxes */
+
+.text-button {
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--fontys);
+  font: inherit;
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+}
+
+.text-button:hover {
+  text-decoration-thickness: 2px;
+}
+
+.hide-form {
+  margin-top: 0.375rem;
+}
+
+.hidden-boxes {
+  margin-top: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.375rem 1.25rem;
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+}
+
+.hidden-box {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.hidden-box-id {
+  color: var(--ink);
+  font-family: var(--font-numbers);
+}
+
 /* Message log */
 
 .log {

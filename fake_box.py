@@ -1,0 +1,38 @@
+
+# HOW TO USE:
+# Use: python3 fake_box.py <box_id> <lat> <lon>
+# python3 fake_box.py test-3 51.4500 5.4900
+
+import json
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+import requests
+
+from sender import make_message
+
+box_id, lat, lon = sys.argv[1], float(sys.argv[2]), float(sys.argv[3])
+
+with open(Path(__file__).parent / "config.json") as f:
+    config = json.load(f)
+
+latest = {"status": {}, "info": {"box_id": box_id}}
+
+while True:
+    lat += 0.0001  # moves about 11 m north every message, so it looks like flying
+    latest["position"] = {
+        "fix": "3d", "lat": round(lat, 6), "lon": lon,
+        "position_time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "altitude_m": 40.0, "speed_mps": 1.1, "satellites": 14,
+        "course": 0.0, "hdop": 0.7, "pdop": 1.1, "vdop": 0.8,
+    }
+    msg = make_message(latest)
+    try:
+        r = requests.post(config["server_url"], json={"readings": [msg]},
+                          headers={"Authorization": f"Bearer {config['api_key']}"}, timeout=8)
+        print(box_id, r.status_code)
+    except requests.exceptions.RequestException as e:
+        print(box_id, "error:", e)
+    time.sleep(10)
