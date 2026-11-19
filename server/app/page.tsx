@@ -64,10 +64,6 @@ const POSITION_COLUMNS: { key: keyof Position; label: string; digits: number }[]
   { key: "altitude_m", label: "Altitude (m)", digits: 1 },
   { key: "speed_mps", label: "Speed (m/s)", digits: 2 },
   { key: "course", label: "Course (°)", digits: 0 },
-  { key: "satellites", label: "Satellites", digits: 0 },
-  { key: "hdop", label: "HDOP", digits: 1 },
-  { key: "pdop", label: "PDOP", digits: 1 },
-  { key: "vdop", label: "VDOP", digits: 1 },
 ];
 
 const clockFormat = new Intl.DateTimeFormat("en-GB", {
@@ -243,6 +239,9 @@ async function Dashboard() {
                     {column.label}
                   </th>
                 ))}
+                <th scope="col" className="num">
+                  GPS accuracy
+                </th>
                 {extraKeys.map((key) => (
                   <th key={key} scope="col">
                     {key}
@@ -264,6 +263,7 @@ async function Dashboard() {
                         {formatNumber(position?.[column.key], column.digits)}
                       </td>
                     ))}
+                    <td className="num pos">{gpsAccuracy(position).text}</td>
                     {extraKeys.map((key) => (
                       <td key={key}>{formatValue(extras[key])}</td>
                     ))}
@@ -375,7 +375,6 @@ function BoxStrip({ row, today, canHide }: { row: Row; today: string; canHide: b
         </summary>
         <dl className="more-grid">
           <MoreItem label="GPS fix" value={fixLabel(position?.fix, false)} />
-          <MoreItem label="Satellites" value={formatNumber(position?.satellites, 0)} />
           <MoreItem label="Position measured" value={formatTime(position?.position_time, today)} />
           <MoreItem label="Altitude" value={withUnit(position?.altitude_m, 1, " m")} />
           <MoreItem label="Speed" value={withUnit(position?.speed_mps, 1, " m/s")} />
@@ -414,11 +413,11 @@ function findField(message: Message, name: string): unknown {
 function gpsAccuracy(position: Position | null): { text: string; note?: string } {
   const measured = position?.horizontal_error_m;
   if (typeof measured === "number") {
-    return { text: accuracyBand(measured), note: `GPS estimate: ${measured.toFixed(1)} m` };
+    return { text: accuracyBand(measured), note: "estimate" };
   }
   const hdop = position?.hdop;
   if (typeof hdop !== "number") return { text: "–" };
-  return { text: accuracyBand(hdop * METRES_PER_HDOP), note: `estimated from HDOP ${hdop.toFixed(1)}` };
+  return { text: accuracyBand(hdop * METRES_PER_HDOP), note: "estimate" };
 }
 
 function accuracyBand(metres: number): string {
