@@ -48,13 +48,15 @@ a:hover {
   border-bottom: 1px solid var(--rule);
 }
 
+/* Three columns, so the project logo sits in the exact centre
+   even though the two client logos differ in width. */
 .masthead-inner {
   max-width: 75rem;
   margin: 0 auto;
   padding: 0.875rem 1.5rem;
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
   gap: 1.5rem;
 }
 
@@ -64,11 +66,32 @@ a:hover {
 
 .logo-fontys {
   height: 3rem;
+  justify-self: start;
 }
 
 /* The Interreg image has a wide transparent margin, so it is set taller. */
 .logo-interreg {
   height: 3.5rem;
+  justify-self: end;
+}
+
+/* The project logo in the middle, with its name beside it */
+.masthead-project {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.logo-project {
+  height: 3rem;
+}
+
+.masthead-name {
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 1.125rem;
+  line-height: 1.05;
+  color: var(--fontys);
 }
 
 /* Page */
@@ -589,6 +612,13 @@ tr[data-fix="none"] td.pos {
   }
 }
 
+/* Narrow screens: only the project icon in the middle, so the three logos fit */
+@media (max-width: 40rem) {
+  .masthead-name {
+    display: none;
+  }
+}
+
 @media (max-width: 30rem) {
   .masthead-inner,
   .page {
@@ -602,6 +632,10 @@ tr[data-fix="none"] td.pos {
 
   .logo-interreg {
     height: 2.875rem;
+  }
+
+  .logo-project {
+    height: 2.5rem;
   }
 
   .intro h1 {

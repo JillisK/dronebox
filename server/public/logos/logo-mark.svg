@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <title>Drone sample box</title>
+  <g fill="none" stroke="#663366">
+    <path d="M12.4 12.4 L35.6 35.6 M35.6 12.4 L12.4 35.6" stroke-width="4"/>
+    <circle cx="8.5" cy="8.5" r="6" stroke-width="2.75"/>
+    <circle cx="39.5" cy="8.5" r="6" stroke-width="2.75"/>
+    <circle cx="8.5" cy="39.5" r="6" stroke-width="2.75"/>
+    <circle cx="39.5" cy="39.5" r="6" stroke-width="2.75"/>
+  </g>
+  <rect x="15" y="15" width="18" height="18" rx="3.5" fill="#663366"/>
+  <path d="M21.75 18H26.25V21.75H30V26.25H26.25V30H21.75V26.25H18V21.75H21.75Z" fill="#ffffff"/>
+</svg>
