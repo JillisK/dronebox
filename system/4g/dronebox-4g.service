@@ -1,0 +1,12 @@
+[Unit]
+Description=Drone box 4G data connection (SIM7600 HAT)
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/dronebox-4g
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
