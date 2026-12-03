@@ -1,7 +1,7 @@
 {
   "box_id": "test-1",
-  "server_url": "https://<your-address>/api/readings",
+  "server_url": "<your real server url>",
   "api_key": "<your real key>",
-  "phone_number": "<your phone number, starting with 00 instead of +>",
-  "serial_port": "/dev/ttyUSB2"
+  "serial_port": "/dev/ttyUSB2",
+  "network_interface": "wwan0" 
 }

@@ -3,23 +3,40 @@ import requests
 from datetime import datetime, timezone
 import uuid
 import copy
+import socket
+from requests.adapters import HTTPAdapter
+from urllib3.connection import HTTPConnection
 
+class InterfaceAdapter(HTTPAdapter):
+    """Makes every connection of a Session go through one network interface."""
+    def __init__(self, interface, **kwargs):
+        self.interface = interface
+        super().__init__(**kwargs)
 
-def make_message(latest):
-    msg = dict(latest)          
+    def init_poolmanager(self, *args, **kwargs):
+        kwargs["socket_options"] = HTTPConnection.default_socket_options + [
+            (socket.SOL_SOCKET, socket.SO_BINDTODEVICE, self.interface.encode())
+        ]
+        super().init_poolmanager(*args, **kwargs)
+
+def make_message(msg):
     del msg["status"]
-    msg = copy.deepcopy(msg)  
     msg["info"]["time"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     msg["info"]["msg_id"] = str(uuid.uuid4())
     return msg
 
 def main(latest,config):
     next_send = time.monotonic()
+    session = requests.Session()
+    interface = config.get("network_interface")
+    if interface:
+        session.mount("https://", InterfaceAdapter(interface))
+
     while True:
         msg = make_message(latest.snapshot())
 
         try:
-            r = requests.post(config["server_url"], json={"readings": [msg]}, headers={"Authorization": f"Bearer {config['api_key']}"}, timeout=8)
+            r = session.post(config["server_url"], json={"readings": [msg]}, headers={"Authorization": f"Bearer {config['api_key']}"}, timeout=8)
             print(r.status_code, r.text)
             msg_send_ok = (r.status_code == 200)
 

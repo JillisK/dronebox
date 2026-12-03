@@ -3,3 +3,4 @@ config.json
 .vscode/
 __pycache__/
 box_logging/logs/
+settings.json
