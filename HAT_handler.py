@@ -109,38 +109,36 @@ def main(latest,config):
                 if setup_hat(hat): 
                     while True:
                         reply = get_gnss_info(hat)
-                        latest["status"]["hat_ok"] = reply is not None
+                        latest.update("status", hat_ok=reply is not None)
                         info = split_gnss_info(reply)
                         position = convert_gnss_info(info) if info else None
                         if position:
-                            latest["position"] = position
+                            latest.set("position", position)
                             old_info = {**position, "fix": "none"}
                             print("New position:", position)
                         else:
-                            latest["position"] = old_info
+                            latest.set("position", old_info)
                             print("No fix, using last known position:", old_info)
                         time.sleep(2)
                 else:
                     print("HAT does not answer")
-                    latest["position"] = old_info
-                    latest["status"]["hat_ok"] = False
+                    latest.set("position", old_info)
+                    latest.update("status", hat_ok=False)
 
         except (serial.SerialException, OSError, termios.error) as e:
             print("Problem with the HAT:", e)
-            latest["position"] = old_info
-            latest["status"]["hat_ok"] = False
+            latest.set("position", old_info)
+            latest.update("status", hat_ok=False)
 
         time.sleep(5)
 
 if __name__ == "__main__":
     import json
     from pathlib import Path
+    from main import SharedLatest
 
     with open(Path(__file__).parent / "config.json") as f:
         test_config = json.load(f)
 
-    test_latest = {
-        "status": {},
-        "info": {"box_id": "TEST01"},
-    }
+    test_latest = SharedLatest({"status": {}, "info": {"box_id": test_config["box_id"]}})
     main(test_latest,test_config)

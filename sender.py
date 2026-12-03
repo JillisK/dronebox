@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import uuid
 import copy
 
+
 def make_message(latest):
     msg = dict(latest)          
     del msg["status"]
@@ -15,7 +16,7 @@ def make_message(latest):
 def main(latest,config):
     next_send = time.monotonic()
     while True:
-        msg = make_message(latest)
+        msg = make_message(latest.snapshot())
 
         try:
             r = requests.post(config["server_url"], json={"readings": [msg]}, headers={"Authorization": f"Bearer {config['api_key']}"}, timeout=8)
@@ -38,8 +39,7 @@ def main(latest,config):
             print("Error sending message:", e)
             msg_send_ok = False
 
-        latest["status"]["last_send_ok"] = msg_send_ok
-        print(latest["status"])
+        latest.update("status", last_send_ok=msg_send_ok)
         
         next_send += 10
         time.sleep(max(0, next_send - time.monotonic()))
@@ -47,12 +47,10 @@ def main(latest,config):
 if __name__ == "__main__":
     import json
     from pathlib import Path
+    from main import SharedLatest
 
     with open(Path(__file__).parent / "config.json") as f:
         test_config = json.load(f)
 
-    test_latest = {
-        "status": {},
-        "info": {"box_id": test_config["box_id"]},
-    }
+    test_latest = SharedLatest({"status": {}, "info": {"box_id": test_config["box_id"]}})
     main(test_latest, test_config)
