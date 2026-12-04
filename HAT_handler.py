@@ -101,9 +101,9 @@ def setup_hat(hat):
         send_at(hat, "AT+CGPS=1")
     return True
 
-def main(latest,config):
+def main(latest, config, sms_queue):
     old_info = None
-    while True:
+    while True: #TODO sms queue check and send
         try:
             with serial.Serial(config["serial_port"], 115200, timeout=1) as hat:
                 if setup_hat(hat): 

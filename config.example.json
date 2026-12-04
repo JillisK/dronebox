@@ -3,5 +3,9 @@
   "server_url": "<your real server url>",
   "api_key": "<your real key>",
   "serial_port": "/dev/ttyUSB2",
-  "network_interface": "wwan0" 
+  "network_interface": "wwan0",
+  "post_interval_s": 10,
+  "sms_interval_s": 60,
+  "sms_start_after_fails": 3,
+  "sms_stop_after_successes": 3
 }
