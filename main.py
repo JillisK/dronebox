@@ -38,13 +38,14 @@ def load_config():
     config["box_id"] = os.environ["BOX_ID"]
     config["server_url"] = os.environ["SERVER_URL"]
     config["api_key"] = os.environ["API_KEY"]
+    config["phone_number"] = os.environ["PHONE_NUMBER"]
     return config
 
 sms_queue = queue.Queue()
 
 def main():
     config = MappingProxyType(load_config())
-    latest.update("info", box_id=config["box_id"]) #TODO fix this
+    latest.update("info", box_id=config["box_id"])
 
     print("Starting HAT handler, sender threads and logger...")
     threading.Thread(target=HAT_handler.main, args=(latest,config,sms_queue), daemon=True).start()

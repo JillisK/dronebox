@@ -2,16 +2,14 @@ import time
 import serial
 from datetime import datetime, timezone
 import termios
+import queue
 
 KNOTS_TO_MPS = 0.5144
 
-def send_at(hat, command, timeout=5):
-    """Send one AT command and return the reply lines, without the echo."""
-    hat.reset_input_buffer()
-    hat.write((command + "\r").encode())
+def read_reply(hat, command="", timeout=2):
+    """Read reply lines until OK or an error, without the echo."""
     lines = []
     deadline = time.monotonic() + timeout
-
     while time.monotonic() < deadline:
         line = hat.readline().decode(errors="replace").strip()
         if not line or line == command:
@@ -20,6 +18,32 @@ def send_at(hat, command, timeout=5):
         if line in ("OK", "ERROR") or line.startswith(("+CME ERROR", "+CMS ERROR")):
             break
     return lines
+
+def send_at(hat, command, timeout=2):
+    hat.reset_input_buffer()
+    hat.write((command + "\r").encode())
+    return read_reply(hat, command, timeout)
+
+def send_sms(hat, phone, message, timeout=10):
+    """Send an SMS message using the HAT."""
+    position = message.get("position") 
+    if position is None:
+        text = "No position information available."
+    elif position["fix"] == "none":
+        text = f"Last known box location: {position.get('lat')}, {position.get('lon')}."
+    else:
+        text = f"Current box location: {position.get('lat')}, {position.get('lon')}."
+        
+    reply = send_at(hat, f'AT+CMGS="{phone}"')
+    if ">" not in reply:
+        return False
+    
+    hat.write((text + "\x1A").encode())  # Ctrl+Z to send
+    reply = read_reply(hat, timeout=timeout)
+    if "OK" in reply:
+        return True
+    print("Failed to send SMS:", reply)
+    return False
 
 def split_gnss_info(info_str):
     """Split the GNSS information string into its components."""
@@ -99,9 +123,12 @@ def setup_hat(hat):
     status = send_at(hat, "AT+CGPS?")
     if status and status[0].startswith("+CGPS: 0"):
         send_at(hat, "AT+CGPS=1")
+    send_at(hat, "AT+CMGF=1")
+
     return True
 
 def main(latest, config, sms_queue):
+    # send_sms(hat, number, msg, config["sms_interval_s"])
     old_info = None
     while True: #TODO sms queue check and send
         try:
