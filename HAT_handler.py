@@ -30,10 +30,10 @@ def send_sms(hat, phone, message, timeout=10):
     if position is None:
         text = "No position information available."
     elif position["fix"] == "none":
-        text = f"Last known box location: {position.get('lat')}, {position.get('lon')}."
+        text = f"Last known box location: {position['lat']:.6f}, {position['lon']:.6f}."
     else:
-        text = f"Current box location: {position.get('lat')}, {position.get('lon')}."
-        
+        text = f"Current box location: {position['lat']:.6f}, {position['lon']:.6f}"
+
     reply = send_at(hat, f'AT+CMGS="{phone}"')
     if ">" not in reply:
         return False
