@@ -12,11 +12,11 @@ from pathlib import Path
 import requests
 
 from sender import make_message
+from main import load_config
 
 box_id, lat, lon = sys.argv[1], float(sys.argv[2]), float(sys.argv[3])
 
-with open(Path(__file__).parent / "config.json") as f:
-    config = json.load(f)
+config = load_config()
 
 latest = {"status": {}, "info": {"box_id": box_id}}
 

@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 import copy
 from types import MappingProxyType
+import os
+from dotenv import load_dotenv
 
 class SharedLatest:
     def __init__(self, initial=None):
@@ -26,15 +28,23 @@ class SharedLatest:
             self._data.setdefault(key, {}).update(copy.deepcopy(fields))
 
 latest = SharedLatest({"status": {}, "info": {}})
+
+
 CONFIG_FILE = Path(__file__).parent / "config.json"
 def load_config():
+    load_dotenv(Path(__file__).parent / ".env")
     with open(CONFIG_FILE) as f:
-        return json.load(f)
+        config = json.load(f)
+    config["box_id"] = os.environ["BOX_ID"]
+    config["server_url"] = os.environ["SERVER_URL"]
+    config["api_key"] = os.environ["API_KEY"]
+    return config
+
 sms_queue = queue.Queue()
 
 def main():
     config = MappingProxyType(load_config())
-    latest.update("info", box_id=config["box_id"])
+    latest.update("info", box_id=config["box_id"]) #TODO fix this
 
     print("Starting HAT handler, sender threads and logger...")
     threading.Thread(target=HAT_handler.main, args=(latest,config,sms_queue), daemon=True).start()

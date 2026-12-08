@@ -1,7 +1,4 @@
 {
-  "box_id": "test-1",
-  "server_url": "<your real server url>",
-  "api_key": "<your real key>",
   "serial_port": "/dev/ttyUSB2",
   "network_interface": "wwan0",
   "post_interval_s": 10,

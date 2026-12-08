@@ -133,12 +133,10 @@ def main(latest, config, sms_queue):
         time.sleep(5)
 
 if __name__ == "__main__":
-    import json
-    from pathlib import Path
-    from main import SharedLatest
+    import queue
+    from main import SharedLatest, load_config
 
-    with open(Path(__file__).parent / "config.json") as f:
-        test_config = json.load(f)
+    test_config = load_config()
 
     test_latest = SharedLatest({"status": {}, "info": {"box_id": test_config["box_id"]}})
-    main(test_latest,test_config)
+    main(test_latest, test_config, queue.Queue())

@@ -1,6 +1,6 @@
 .env
-config.json
 .vscode/
+.venv/
 __pycache__/
 box_logging/logs/
 settings.json
