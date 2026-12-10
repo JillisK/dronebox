@@ -41,16 +41,16 @@ def load_config():
     config["phone_number"] = os.environ["PHONE_NUMBER"]
     return config
 
-sms_queue = queue.Queue()
+sms_needed = threading.Event()
 
 def main():
     config = MappingProxyType(load_config())
     latest.update("info", box_id=config["box_id"])
 
     print("Starting HAT handler, sender threads and logger...")
-    threading.Thread(target=HAT_handler.main, args=(latest,config,sms_queue), daemon=True).start()
-    threading.Thread(target=sender.main, args=(latest,config,sms_queue), daemon=True).start()
-    threading.Thread(target=logger.main, args=(latest,config,sms_queue), daemon=True).start()
+    threading.Thread(target=HAT_handler.main, args=(latest,config,sms_needed), daemon=True).start()
+    threading.Thread(target=sender.main, args=(latest,config,sms_needed), daemon=True).start()
+    threading.Thread(target=logger.main, args=(latest,config,sms_needed), daemon=True).start()
     while True:
         #TODO watchdog
         time.sleep(1)

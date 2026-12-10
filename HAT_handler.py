@@ -127,26 +127,36 @@ def setup_hat(hat):
 
     return True
 
-def main(latest, config, sms_queue):
+def main(latest, config, sms_needed):
     # send_sms(hat, number, msg, config["sms_interval_s"])
     old_info = None
     while True: #TODO sms queue check and send
         try:
             with serial.Serial(config["serial_port"], 115200, timeout=1) as hat:
                 if setup_hat(hat): 
+                    last_GNSStime = 0
                     while True:
-                        reply = get_gnss_info(hat)
-                        latest.update("status", hat_ok=reply is not None)
-                        info = split_gnss_info(reply)
-                        position = convert_gnss_info(info) if info else None
-                        if position:
-                            latest.set("position", position)
-                            old_info = {**position, "fix": "none"}
-                            print("New position:", position)
-                        else:
-                            latest.set("position", old_info)
-                            print("No fix, using last known position:", old_info)
-                        time.sleep(2)
+                        if time.monotonic() - last_GNSStime > 2: 
+                            reply = get_gnss_info(hat)
+                            latest.update("status", hat_ok=reply is not None)
+                            info = split_gnss_info(reply)
+                            position = convert_gnss_info(info) if info else None
+                            if position:
+                                latest.set("position", position)
+                                old_info = {**position, "fix": "none"}
+                                print("New position:", position)
+                            else:
+                                latest.set("position", old_info)
+                                print("No fix, using last known position:", old_info)
+                            last_GNSStime = time.monotonic()
+                        if sms_needed.is_set():
+                            sms_needed.clear()
+                            sms_message = latest.snapshot()
+                            if send_sms(hat, config["phone_number"], sms_message):
+                                print("SMS sent successfully")
+                            else:
+                                print("Failed to send SMS")
+                        time.sleep(0.5)
                 else:
                     print("HAT does not answer")
                     latest.set("position", old_info)
@@ -160,10 +170,10 @@ def main(latest, config, sms_queue):
         time.sleep(5)
 
 if __name__ == "__main__":
-    import queue
+    import threading
     from main import SharedLatest, load_config
 
     test_config = load_config()
 
     test_latest = SharedLatest({"status": {}, "info": {"box_id": test_config["box_id"]}})
-    main(test_latest, test_config, queue.Queue())
+    main(test_latest, test_config, sms_needed=threading.Event())

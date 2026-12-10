@@ -24,7 +24,7 @@ def make_message(msg):
     msg["info"]["msg_id"] = str(uuid.uuid4())
     return msg
 
-def main(latest, config, sms_queue):
+def main(latest, config, sms_needed):
     next_send = time.monotonic()
     active_session = requests.Session()
     interface = config.get("network_interface")
@@ -81,16 +81,15 @@ def main(latest, config, sms_queue):
 
         # SMS sending backup
         if fail_cnt >= config["sms_start_after_fails"] and time.monotonic() >= last_sms_send + config["sms_interval_s"]:
-            sms_queue.put(make_message(latest.snapshot()))
+            sms_needed.set()
             last_sms_send = time.monotonic()
-        print(sms_queue.qsize(), "messages in SMS queue")
         time.sleep(1)
 
 if __name__ == "__main__":
-    import queue
+    import threading
     from main import SharedLatest, load_config
 
     test_config = load_config()
 
     test_latest = SharedLatest({"status": {}, "info": {"box_id": test_config["box_id"]}})
-    main(test_latest, test_config, sms_queue=queue.Queue())
+    main(test_latest, test_config, sms_needed=threading.Event())
