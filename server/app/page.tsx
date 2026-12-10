@@ -263,7 +263,7 @@ async function Dashboard() {
                         {formatNumber(position?.[column.key], column.digits)}
                       </td>
                     ))}
-                    <td className="num pos">{gpsAccuracy(position).text}</td>
+                    <td className="num pos">{gnssAccuracy(position).text}</td>
                     {extraKeys.map((key) => (
                       <td key={key}>{formatValue(extras[key])}</td>
                     ))}
@@ -290,7 +290,7 @@ function BoxStrip({ row, today, canHide }: { row: Row; today: string; canHide: b
   const humidity = findField(row.data, SENSOR_FIELDS.humidity);
   const battery = findField(row.data, SENSOR_FIELDS.battery);
   const shock = findField(row.data, SENSOR_FIELDS.shock);
-  const accuracy = gpsAccuracy(position);
+  const accuracy = gnssAccuracy(position);
   const otherFields = Object.entries(flattenExtras(row.data)).filter(
     ([key]) => !Object.values(SENSOR_FIELDS).some((name) => key === name || key.endsWith(`.${name}`)),
   );
@@ -336,7 +336,7 @@ function BoxStrip({ row, today, canHide }: { row: Row; today: string; canHide: b
           <>
             <span className="field-label">Position</span>
             <span className="value">No position yet</span>
-            <span className="sub">The box is waiting for its first GPS fix.</span>
+            <span className="sub">The box is waiting for its first GNSS fix.</span>
           </>
         )}
       </div>
@@ -374,7 +374,7 @@ function BoxStrip({ row, today, canHide }: { row: Row; today: string; canHide: b
           <span className="when-open">Hide all data</span>
         </summary>
         <dl className="more-grid">
-          <MoreItem label="GPS fix" value={fixLabel(position?.fix, false)} />
+          <MoreItem label="GNSS fix" value={fixLabel(position?.fix, false)} />
           <MoreItem label="Position measured" value={formatTime(position?.position_time, today)} />
           <MoreItem label="Altitude" value={withUnit(position?.altitude_m, 1, " m")} />
           <MoreItem label="Speed" value={withUnit(position?.speed_mps, 1, " m/s")} />
@@ -409,8 +409,8 @@ function findField(message: Message, name: string): unknown {
   return nested === undefined ? undefined : fields[nested];
 }
 
-// "< 5 m": the GPS's own estimate if the box sends one, otherwise estimated from HDOP.
-function gpsAccuracy(position: Position | null): { text: string; note?: string } {
+// "< 5 m": the GNSS's own estimate if the box sends one, otherwise estimated from HDOP.
+function gnssAccuracy(position: Position | null): { text: string; note?: string } {
   const measured = position?.horizontal_error_m;
   if (typeof measured === "number") {
     return { text: accuracyBand(measured), note: "estimate" };
