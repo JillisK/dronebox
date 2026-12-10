@@ -22,7 +22,7 @@ const SENSOR_FIELDS = {
   shock: "shock_detected",
 };
 
-// GPS accuracy is estimated from HDOP: about 4.5 m per HDOP point, from the HAT
+// GNSS accuracy is estimated from HDOP: about 4.5 m per HDOP point, from the HAT
 // test on 9 Nov (HDOP 0.9 with about 4 m error). If the box ever sends its own
 // estimate as position.horizontal_error_m, that is used instead.
 const METRES_PER_HDOP = 4.5;
@@ -240,7 +240,7 @@ async function Dashboard() {
                   </th>
                 ))}
                 <th scope="col" className="num">
-                  GPS accuracy
+                  GNSS accuracy
                 </th>
                 {extraKeys.map((key) => (
                   <th key={key} scope="col">
@@ -379,7 +379,7 @@ function BoxStrip({ row, today, canHide }: { row: Row; today: string; canHide: b
           <MoreItem label="Altitude" value={withUnit(position?.altitude_m, 1, " m")} />
           <MoreItem label="Speed" value={withUnit(position?.speed_mps, 1, " m/s")} />
           <MoreItem label="Course" value={withUnit(position?.course, 0, "°")} />
-          <MoreItem label="GPS accuracy" value={accuracy.text} note={accuracy.note} />
+          <MoreItem label="GNSS accuracy" value={accuracy.text} note={accuracy.note} />
           {otherFields.map(([key, value]) => (
             <MoreItem key={key} label={key} value={formatValue(value)} />
           ))}
