@@ -2,7 +2,7 @@ import time
 import serial
 from datetime import datetime, timezone
 import termios
-import queue
+from box_logging.logger import app_log
 
 KNOTS_TO_MPS = 0.5144
 
@@ -42,7 +42,7 @@ def send_sms(hat, phone, message, timeout=10):
     reply = read_reply(hat, timeout=timeout)
     if "OK" in reply:
         return True
-    print("Failed to send SMS:", reply)
+    app_log(f"Failed to send SMS: {reply}", level="W")
     return False
 
 def split_gnss_info(info_str):
@@ -144,26 +144,30 @@ def main(latest, config, sms_needed):
                             if position:
                                 latest.set("position", position)
                                 old_info = {**position, "fix": "none"}
-                                print("New position:", position)
+                                app_log(f"New position: fix:{position['fix']}, lat:{position['lat']}, lon:{position['lon']}, alt:{position['altitude_m']}")
                             else:
                                 latest.set("position", old_info)
-                                print("No fix, using last known position:", old_info)
+                                if old_info is not None:
+                                    app_log(f"No fix, using last known position: fix:{old_info['fix']}, lat:{old_info['lat']}, lon:{old_info['lon']}, alt:{old_info['altitude_m']}", level="W")
+                                else:
+                                    app_log("No fix yet, no known position", level="W")                            
                             last_GNSStime = time.monotonic()
+
                         if sms_needed.is_set():
                             sms_needed.clear()
                             sms_message = latest.snapshot()
                             if send_sms(hat, config["phone_number"], sms_message):
-                                print("SMS sent successfully")
+                                app_log("SMS sent successfully")
                             else:
-                                print("Failed to send SMS")
+                                app_log("Failed to send SMS", level="W")
                         time.sleep(0.5)
                 else:
-                    print("HAT does not answer")
+                    app_log("HAT does not answer", level="E")
                     latest.set("position", old_info)
                     latest.update("status", hat_ok=False)
 
         except (serial.SerialException, OSError, termios.error) as e:
-            print("Problem with the HAT:", e)
+            app_log(f"Problem with the HAT:{e}", level="E")
             latest.set("position", old_info)
             latest.update("status", hat_ok=False)
 

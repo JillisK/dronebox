@@ -1,23 +1,28 @@
-import json
+from datetime import datetime
 import time
-from datetime import datetime, timezone
 from pathlib import Path
-import os
+import logging
+from logging.handlers import RotatingFileHandler
 
-def main(latest, config, sms_needed):
-    LOG_DIR = Path(__file__).resolve().parent / "logs"
-    LOG_DIR.mkdir(exist_ok=True)
-    log_path = LOG_DIR / "logfile.log"
+LOG_DIR = Path(__file__).resolve().parent / "logs"
+LOG_DIR.mkdir(exist_ok=True)
 
+_handler = RotatingFileHandler(LOG_DIR / "app.log", maxBytes=5_000_000, backupCount=3)
+_formatter = logging.Formatter("%(asctime)s : %(message)s", "%Y-%m-%d %H:%M:%S")
+_handler.setFormatter(_formatter)
+
+_app_logger = logging.getLogger("app")
+_app_logger.setLevel(logging.INFO)
+_app_logger.addHandler(_handler)
+
+def app_log(message, level="L"):
+    _app_logger.info(f"{level} : {message}")
+    print(f"{datetime.now():%Y-%m-%d %H:%M:%S} : {level} : {message}")
+
+def main(latest, config):
     while True:
-        try:
-            snapshot = latest.snapshot()
-            snapshot["logged_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
-            line = json.dumps(snapshot, default=str)
-            with open(log_path, "a") as f:
-                f.write(line + "\n")
-                f.flush()
-                os.fsync(f.fileno())
-        except Exception as e:
-            print("Error writing to log file:", e)
-        time.sleep(10)
+        snapshot = latest.snapshot()
+        status = snapshot.get("status", {})
+        status_msg = f"hat_ok={status.get('hat_ok')}, last_send_ok={status.get('last_send_ok')}"
+        app_log(f"Status: {status_msg}")
+        time.sleep(config.get("status_log_interval_s", 10))

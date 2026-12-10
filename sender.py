@@ -5,6 +5,7 @@ import uuid
 import socket
 from requests.adapters import HTTPAdapter
 from urllib3.connection import HTTPConnection
+from box_logging.logger import app_log
 
 class InterfaceAdapter(HTTPAdapter):
     """Makes every connection of a Session go through one network interface."""
@@ -43,23 +44,22 @@ def main(latest, config, sms_needed):
 
             try:
                 reply = active_session.post(config["server_url"], json={"readings": [msg]}, headers={"Authorization": f"Bearer {config['api_key']}"}, timeout=8)
-                print(reply.status_code)
                 msg_send_ok = (reply.status_code == 200)
 
                 match reply.status_code:
                     case 200:
                         pass  
                     case 400:
-                        print("Bad request, check your data")
+                        app_log("Bad request, check your data", level="W")
                     case 401:
-                        print("Unauthorized, check your API key")
+                        app_log("Unauthorized, check your API key", level="W")
                     case code if code >= 500:
-                        print(f"Server error {code}, try again later")
+                        app_log(f"Server error {code}, try again later", level="E")
                     case _:
-                        print(f"Unexpected reply {reply.status_code}")
+                        app_log(f"Unexpected reply {reply.status_code}", level="W")
 
             except requests.exceptions.RequestException as e:
-                print("Error sending message:", e)
+                app_log(f"Error sending message: {e}", level="E")
                 msg_send_ok = False
 
             if msg_send_ok:

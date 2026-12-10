@@ -7,10 +7,8 @@ import copy
 import sys
 import time
 from datetime import datetime, timezone
-from pathlib import Path
-
 import requests
-
+from box_logging.logger import app_log
 from sender import make_message
 from main import load_config
 
@@ -45,7 +43,7 @@ while True:
     try:
         r = requests.post(config["server_url"], json={"readings": [msg]},
                           headers={"Authorization": f"Bearer {config['api_key']}"}, timeout=8)
-        print(box_id, r.status_code)
+        app_log(f"{box_id}: {r.status_code}")
     except requests.exceptions.RequestException as e:
-        print(box_id, "error:", e)
+        app_log(f"{box_id}: error: {e}", level="E")
     time.sleep(10)

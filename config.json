@@ -4,5 +4,6 @@
   "post_interval_s": 10,
   "sms_interval_s": 60,
   "sms_start_after_fails": 3,
-  "sms_stop_after_successes": 3
+  "sms_stop_after_successes": 3,
+  "status_log_interval_s": 10
 }

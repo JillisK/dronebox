@@ -1,8 +1,8 @@
-import queue
 import threading
 import time
 import HAT_handler, sender
 from box_logging import logger
+from box_logging.logger import app_log
 import json
 from pathlib import Path
 import copy
@@ -44,13 +44,14 @@ def load_config():
 sms_needed = threading.Event()
 
 def main():
+    app_log("----STARTING PROGRAM----")
     config = MappingProxyType(load_config())
     latest.update("info", box_id=config["box_id"])
 
-    print("Starting HAT handler, sender threads and logger...")
+    app_log("Starting HAT handler, sender threads and logger...")
     threading.Thread(target=HAT_handler.main, args=(latest,config,sms_needed), daemon=True).start()
     threading.Thread(target=sender.main, args=(latest,config,sms_needed), daemon=True).start()
-    threading.Thread(target=logger.main, args=(latest,config,sms_needed), daemon=True).start()
+    threading.Thread(target=logger.main, args=(latest,config), daemon=True).start()
     while True:
         #TODO watchdog
         time.sleep(1)
