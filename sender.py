@@ -1,11 +1,14 @@
-import time
-import requests
-from datetime import datetime, timezone
-import uuid
 import socket
+import time
+import uuid
+from datetime import UTC, datetime
+
+import requests
 from requests.adapters import HTTPAdapter
 from urllib3.connection import HTTPConnection
+
 from box_logging.logger import app_log
+
 
 class InterfaceAdapter(HTTPAdapter):
     """Makes every connection of a Session go through one network interface."""
@@ -21,7 +24,7 @@ class InterfaceAdapter(HTTPAdapter):
 
 def make_message(msg):
     del msg["status"]
-    msg["info"]["time"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    msg["info"]["time"] = datetime.now(UTC).isoformat(timespec="seconds")
     msg["info"]["msg_id"] = str(uuid.uuid4())
     return msg
 
@@ -87,6 +90,7 @@ def main(latest, config, sms_needed):
 
 if __name__ == "__main__":
     import threading
+
     from main import SharedLatest, load_config
 
     test_config = load_config()

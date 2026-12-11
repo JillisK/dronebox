@@ -1,14 +1,18 @@
+import copy
+import json
+import os
 import threading
 import time
-import HAT_handler, sender
+from pathlib import Path
+from types import MappingProxyType
+
+from dotenv import load_dotenv
+
+import HAT_handler
+import sender
 from box_logging import logger
 from box_logging.logger import app_log
-import json
-from pathlib import Path
-import copy
-from types import MappingProxyType
-import os
-from dotenv import load_dotenv
+
 
 class SharedLatest:
     def __init__(self, initial=None):

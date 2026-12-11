@@ -1,7 +1,9 @@
-import time
-import serial
-from datetime import datetime, timezone
 import termios
+import time
+from datetime import UTC, datetime
+
+import serial
+
 from box_logging.logger import app_log
 
 KNOTS_TO_MPS = 0.5144
@@ -96,7 +98,7 @@ def convert_gnss_info(info):
             "fix": f"{info['fix_mode']}d",
             "lat": latlon_conversion(info["latitude"], info["lat_direction"]),
             "lon": latlon_conversion(info["longitude"], info["lon_direction"]),
-            "position_time": position_time.replace(tzinfo=timezone.utc).isoformat(),
+            "position_time": position_time.replace(tzinfo=UTC).isoformat(),
             "altitude_m": float(info["altitude"]) if info["fix_mode"] == "3" else None,
             "speed_mps": round(float(info["speed"]) * KNOTS_TO_MPS, 2),
             "satellites": int(info["gps_sats"]) + int(info["glonass_sats"]) + int(info["beidou_sats"]),
@@ -175,6 +177,7 @@ def main(latest, config, sms_needed):
 
 if __name__ == "__main__":
     import threading
+
     from main import SharedLatest, load_config
 
     test_config = load_config()

@@ -6,11 +6,13 @@
 import copy
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
 import requests
+
 from box_logging.logger import app_log
-from sender import make_message
 from main import load_config
+from sender import make_message
 
 box_id, lat, lon = sys.argv[1], float(sys.argv[2]), float(sys.argv[3])
 
@@ -24,7 +26,7 @@ while True:
         "fix": "3d", 
         "lat": round(lat, 6), 
         "lon": lon,
-        "position_time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "position_time": datetime.now(UTC).isoformat(timespec="seconds"),
         "altitude_m": 40.0, 
         "speed_mps": 1.1, 
         "satellites": 14,
