@@ -1,7 +1,6 @@
 import logging
 import time
 from datetime import datetime
-from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 LOG_DIR = Path(__file__).resolve().parent / "logs"
@@ -10,7 +9,7 @@ LOG_DIR.mkdir(exist_ok=True)
 file_index = [int(file.stem.split("_")[1]) for file in LOG_DIR.glob("app_*.log")]
 next_number = max(file_index, default=0) + 1
 
-_handler = RotatingFileHandler(LOG_DIR / f"app_{next_number}.log", maxBytes=5_000_000, backupCount=3)
+_handler = logging.FileHandler(LOG_DIR / f"app_{next_number}.log", encoding="utf-8")
 _formatter = logging.Formatter("%(asctime)s : %(message)s", "%Y-%m-%d %H:%M:%S")
 _handler.setFormatter(_formatter)
 
