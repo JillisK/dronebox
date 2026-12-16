@@ -1,6 +1,6 @@
 # Dronebox
 
-Software for the Raspberry Pi in the dronebox. `main.py` starts every part as a thread. The threads share one dictionary, `latest`. Every few seconds the sender sends the contents of `latest` to the server over 4G.
+Software for the Raspberry Pi in the dronebox. All parts of the program share one dictionary, `latest`. Every few seconds the sender sends the contents of `latest` to the server over 4G.
 
 This README explains how to connect your own part (for example a sensor program) to:
 
@@ -48,7 +48,7 @@ What happens:
 
 ## Sharing data through `latest`
 
-`latest` is one dictionary shared by all threads. Never change it directly (`latest["x"] = ...`). Only use these three functions; they make sure two threads never write at the same time.
+`latest` is one dictionary shared by all parts. Never change it directly (`latest["x"] = ...`). Only use these three functions; they make sure two parts never write at the same time.
 
 | Function | What it does |
 |---|---|
@@ -59,10 +59,10 @@ What happens:
 ### Example
 
 ```python
-latest.update("temperature", value_c=4.2, sensor_ok=True)
-latest.update("temperature", value_c=4.5)     # sensor_ok stays True
+latest.update("temperature", value_c=4.2, max_c=8.0)
+latest.update("temperature", value_c=4.5)     # max_c stays 8.0
 
-latest.set("temperature", {"value_c": 4.5})   # sensor_ok is now gone
+latest.set("temperature", {"value_c": 4.5})   # max_c is now gone
 
 data = latest.snapshot()
 print(data["temperature"]["value_c"])
@@ -74,46 +74,35 @@ print(data["temperature"]["value_c"])
 |---|---|---|
 | `info` | `main.py` (`box_id`) and the sender (`time`, `msg_id`) | yes |
 | `position` | HAT handler (GPS position) | yes |
-| `status` | HAT handler and sender (`hat_ok`, `last_send_ok`, ...) | **no**, only for the box itself |
+| `status` | every part: whether it works (`hat_ok`, `last_send_ok`, `temperature_sensor_ok`, ...) | **no**, only for the box itself |
 | your own block | your part | yes |
 
-Rules for your own block:
+Rules:
 
 - **Everything except `status` is sent to the server** and stored there in full. A new block does not need to be registered anywhere else.
-- Use your own clear name (for example `temperature`). Do not write to `info`, `position` or `status`.
+- **Only write to blocks and fields you created yourself.** If you change or `set` something another part made, you may overwrite or remove its data by accident.
+- The one exception is `status`: every part adds its own fields there, because `status` holds the state of all systems. Start your fields with the name of your part, and never touch fields of other parts: `latest.update("status", temperature_sensor_ok=False)`.
+- Give your own block a clear name (for example `temperature`).
 - Put the unit in the field name: `value_c`, `pressure_hpa`, `humidity_pct`.
 - Only use values that fit in JSON: numbers, text, `True`/`False`, `None`, lists and dictionaries.
 - Use `update` for single readings. Only use `set` when you replace the whole block at once.
 
-## Connecting your own part
+## Example: a sensor part
 
-Create a file with a function `main(latest, config)` that keeps running:
+A sensor part reads its sensor in a loop, puts the reading in its own block and its health in `status`, and logs problems with `app_log`:
 
 ```python
-# temperature.py
 import time
 
 from box_logging.logger import app_log
 
-
-def main(latest, config):
-    app_log("Temperature sensor started")
-    while True:
-        try:
-            value = read_sensor()          # your own code
-            latest.update("temperature", value_c=value, sensor_ok=True)
-        except Exception as e:
-            app_log(f"Temperature sensor: {e}", level="E")
-            latest.update("temperature", sensor_ok=False)
-        time.sleep(2)
+while True:
+    try:
+        value = read_sensor()          # your own code
+        latest.update("temperature", value_c=value)
+        latest.update("status", temperature_sensor_ok=True)
+    except Exception as e:
+        app_log(f"Temperature sensor: {e}", level="E")
+        latest.update("status", temperature_sensor_ok=False)
+    time.sleep(2)
 ```
-
-Then start it in `main()` in `main.py`, next to the other threads:
-
-```python
-import temperature
-
-threading.Thread(target=temperature.main, args=(latest, config), daemon=True).start()
-```
-
-`config` is read-only. It holds the settings from `config.json` and `.env`.
