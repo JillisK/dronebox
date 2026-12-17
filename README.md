@@ -7,6 +7,94 @@ This README explains how to connect your own part (for example a sensor program)
 1. the **logging** (`app_log`)
 2. the **shared data** (`latest`)
 
+## Setting up a new Raspberry Pi
+
+Do these steps once on a new Pi, in this order. Then continue with [Getting started](#getting-started).
+
+### 1. Install the operating system
+
+Use Raspberry Pi Imager to write **Raspberry Pi OS (64-bit)** to the SD card. In the Imager settings, set the hostname, your user and password, the Wi-Fi network, and turn on SSH. Then start the Pi and update it:
+
+```bash
+sudo apt update && sudo apt full-upgrade
+```
+
+### 2. Turn on I2C and 1-Wire
+
+The motion and light sensors (MPU6050, BH1750) use I2C. The temperature sensor (DS18B20) uses 1-Wire on GPIO 4. The hall sensor is on GPIO 27 and needs nothing extra.
+
+```bash
+sudo raspi-config nonint do_i2c 0
+sudo raspi-config nonint do_onewire 0
+sudo reboot
+```
+
+The `0` means "on". Check after the reboot:
+
+```bash
+ls /dev/i2c-1                  # must exist
+sudo apt install i2c-tools
+i2cdetect -y 1                 # shows 68 (MPU6050) and 23 (BH1750) when connected
+ls /sys/bus/w1/devices         # shows a 28-... folder when the DS18B20 is connected
+```
+
+Without I2C you get `No such file or directory: '/dev/i2c-1'` and the sensor thread keeps restarting.
+
+### 3. Access to the HAT and the sensors
+
+Your user must be in the groups `dialout` (the HAT's serial ports), `i2c` and `gpio`. Check with `groups`. If one is missing:
+
+```bash
+sudo usermod -aG dialout,i2c,gpio $USER
+```
+
+Log out and in again afterwards.
+
+If `ModemManager` is installed, turn it off. It grabs the HAT's ports and gets in the way of the HAT handler:
+
+```bash
+sudo systemctl disable --now ModemManager
+```
+
+### 4. Tailscale (remote SSH)
+
+Tailscale lets you SSH into the Pi from anywhere, also over 4G in the field.
+
+```bash
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up
+```
+
+Open the link it prints and log in with the team's Tailscale account. Then, in the admin console under **Machines**:
+
+- Turn off **key expiry** for this Pi, otherwise it drops out of Tailscale after a few months.
+- If the access policy only allows listed devices, add a rule that lets your laptop reach the new Pi.
+
+Find the Pi's Tailscale address with `tailscale ip -4`, and log in from your laptop with `ssh <user>@<that address>`. Never run `sudo tailscale down` while you are connected through Tailscale: you cut off your own connection.
+
+### 5. Get the code
+
+```bash
+git clone https://github.com/JillisK/dronebox.git ~/dronebox
+cd ~/dronebox
+```
+
+The repo is public, so cloning and `git pull` need no GitHub login. The Pi in the box only pulls; make changes on a development Pi or laptop and push them from there.
+
+Then follow [Getting started](#getting-started): apt packages, the virtual environment and `.env`.
+
+### 6. 4G
+
+Install the 4G service as described in [`system/4g/README.md`](system/4g/README.md). On the Pi in the box, set `ALLOW_TAILSCALE=yes` in `/etc/dronebox-4g.env`, so Tailscale still works without Wi-Fi. Make sure `config.json` has `"network_interface": "wwan0"`.
+
+### 7. Test
+
+```bash
+.venv/bin/python main.py
+```
+
+After about 10 seconds the log shows `hat_ok=True, last_send_ok=True`. A position appears once the HAT has a GPS fix, which works best outside.
+
 ## Getting started
 
 Some packages come from `apt` instead of pip: GTK 4 for the touchscreen, and the GPIO and I2C libraries for the sensors. Install them once on each Pi:
