@@ -130,9 +130,8 @@ def setup_hat(hat):
     return True
 
 def main(latest, config, sms_needed):
-    # send_sms(hat, number, msg, config["sms_interval_s"])
     old_info = None
-    while True: #TODO sms queue check and send
+    while True:
         try:
             with serial.Serial(config["serial_port"], 115200, timeout=1) as hat:
                 if setup_hat(hat): 

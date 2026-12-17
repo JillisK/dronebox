@@ -13,7 +13,6 @@ import sender
 from box_logging import logger
 from box_logging.logger import app_log
 
-
 class SharedLatest:
     def __init__(self, initial=None):
         self._data = copy.deepcopy(initial or {})
@@ -53,11 +52,28 @@ def main():
     latest.update("info", box_id=config["box_id"])
 
     app_log("Starting HAT handler, sender threads and logger...")
-    threading.Thread(target=HAT_handler.main, args=(latest,config,sms_needed), daemon=True).start()
-    threading.Thread(target=sender.main, args=(latest,config,sms_needed), daemon=True).start()
-    threading.Thread(target=logger.main, args=(latest,config), daemon=True).start()
+    thread_parameters = {
+        "HATHandlerThread": (HAT_handler.main, (latest, config, sms_needed)),
+        "SenderThread": (sender.main, (latest, config, sms_needed)),
+        "LoggerThread": (logger.main, (latest, config)),
+    }
+
+    active_threads = {}
+
+    for name, (target, args) in thread_parameters.items():
+        active_threads[name] = threading.Thread(target=target, name=name, args=args, daemon=True)
+
+    for t in active_threads.values():
+        t.start()
+
     while True:
-        #TODO watchdog
+        for name, t in active_threads.items():
+            if not t.is_alive():
+                app_log(f"Thread {name} has stopped unexpectedly. Restarting...", "E")
+                target, args = thread_parameters[name]
+                t = threading.Thread(target=target, name=name, args=args, daemon=True)
+                t.start()
+                active_threads[name] = t
         time.sleep(1)
 
 if __name__ == "__main__":
