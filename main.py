@@ -12,6 +12,8 @@ import HAT_handler
 import sender
 from box_logging import logger
 from box_logging.logger import app_log
+from sensors import sensor_main
+
 
 class SharedLatest:
     def __init__(self, initial=None):
@@ -56,6 +58,7 @@ def main():
         "HATHandlerThread": (HAT_handler.main, (latest, config, sms_needed)),
         "SenderThread": (sender.main, (latest, config, sms_needed)),
         "LoggerThread": (logger.main, (latest, config)),
+        #"SensorThread": (sensor_main.main, (latest,)),
     }
 
     active_threads = {}
@@ -72,6 +75,7 @@ def main():
                 app_log(f"Thread {name} has stopped unexpectedly. Restarting...", "E")
                 target, args = thread_parameters[name]
                 t = threading.Thread(target=target, name=name, args=args, daemon=True)
+                time.sleep(1)
                 t.start()
                 active_threads[name] = t
         time.sleep(1)

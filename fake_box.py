@@ -23,16 +23,16 @@ latest = {"status": {}, "info": {"box_id": box_id}}
 while True:
     lat += 0.0001  # moves about 11 m north every message, so it looks like flying
     latest["position"] = {
-        "fix": "3d", 
-        "lat": round(lat, 6), 
+        "fix": "3d",
+        "lat": round(lat, 6),
         "lon": lon,
         "position_time": datetime.now(UTC).isoformat(timespec="seconds"),
-        "altitude_m": 40.0, 
-        "speed_mps": 1.1, 
+        "altitude_m": 40.0,
+        "speed_mps": 1.1,
         "satellites": 14,
-        "course": 0.0, 
-        "hdop": 0.7, 
-        "pdop": 1.1, 
+        "course": 0.0,
+        "hdop": 0.7,
+        "pdop": 1.1,
         "vdop": 0.8,
     }
     latest["sensors"] = {

@@ -9,14 +9,30 @@ This README explains how to connect your own part (for example a sensor program)
 
 ## Getting started
 
+Some packages come from `apt` instead of pip: GTK 4 for the touchscreen, and the GPIO and I2C libraries for the sensors. Install them once on each Pi:
+
 ```bash
-python3 -m venv .venv
+sudo apt install python3-gi gir1.2-gtk-4.0 python3-gpiozero python3-lgpio python3-smbus2
+```
+
+Then create the virtual environment **with** `--system-site-packages`, so it can also use those apt packages:
+
+```bash
+python3 -m venv --system-site-packages .venv
 .venv/bin/pip install -r requirements.txt
 cp .env.example .env          # fill in BOX_ID, SERVER_URL, API_KEY and PHONE_NUMBER
 .venv/bin/python main.py
 ```
 
-Always start from the root folder of the repo, otherwise Python cannot find `box_logging`. `.env` is not in git; each Pi has its own copy.
+Already have a `.venv` without it? Set `include-system-site-packages = true` in `.venv/pyvenv.cfg`.
+
+Always start from the root folder of the repo, otherwise Python cannot find `box_logging`, `sensors` and `UI`. `.env` is not in git; each Pi has its own copy.
+
+`requirements.txt` only lists the pip packages inside `.venv`. After installing a new pip package, update it with `--local`, otherwise all apt packages end up in it too:
+
+```bash
+.venv/bin/pip freeze --local > requirements.txt
+```
 
 ## Logging
 

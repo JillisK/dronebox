@@ -28,7 +28,7 @@ def send_at(hat, command, timeout=2):
 
 def send_sms(hat, phone, message, timeout=10):
     """Send an SMS message using the HAT."""
-    position = message.get("position") 
+    position = message.get("position")
     if position is None:
         text = "No position information available."
     elif position["fix"] == "none":
@@ -39,7 +39,7 @@ def send_sms(hat, phone, message, timeout=10):
     reply = send_at(hat, f'AT+CMGS="{phone}"')
     if ">" not in reply:
         return False
-    
+
     hat.write((text + "\x1A").encode())  # Ctrl+Z to send
     reply = read_reply(hat, timeout=timeout)
     if "OK" in reply:
@@ -134,10 +134,10 @@ def main(latest, config, sms_needed):
     while True:
         try:
             with serial.Serial(config["serial_port"], 115200, timeout=1) as hat:
-                if setup_hat(hat): 
+                if setup_hat(hat):
                     last_GNSStime = 0
                     while True:
-                        if time.monotonic() - last_GNSStime > 2: 
+                        if time.monotonic() - last_GNSStime > 2:
                             reply = get_gnss_info(hat)
                             latest.update("status", hat_ok=reply is not None)
                             info = split_gnss_info(reply)
@@ -151,7 +151,7 @@ def main(latest, config, sms_needed):
                                 if old_info is not None:
                                     app_log(f"No fix, using last known position: fix:{old_info['fix']}, lat:{old_info['lat']}, lon:{old_info['lon']}, alt:{old_info['altitude_m']}", level="W")
                                 else:
-                                    app_log("No fix yet, no known position", level="W")                            
+                                    app_log("No fix yet, no known position", level="W")
                             last_GNSStime = time.monotonic()
 
                         if sms_needed.is_set():

@@ -51,7 +51,7 @@ def main(latest, config, sms_needed):
 
                 match reply.status_code:
                     case 200:
-                        pass  
+                        pass
                     case 400:
                         app_log("Bad request, check your data", level="W")
                     case 401:
